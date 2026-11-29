@@ -45,10 +45,14 @@ Figure: Architecture
 
 Beim Verschieben einer Beschriftung oder Korrigieren ihrer Großschreibung bleiben vorhandene Block-IDs in derselben Zeile oder in Folgezeilen bei der Beschriftung. Bestehende Blockverweise zeigen weiter auf sie.
 
+Nummern an normalen Überschriftenlinks in derselben Notiz (etwa `[[#Plan]]`) sind standardmäßig ausgeschaltet und lassen sich separat aktivieren. „Querverweis kopieren“ verwendet eine vorhandene Block-ID. Ist eine neue nötig, kannst du die Änderung vor dem Schreiben prüfen. `[^footnote:id]` zählt wie `[^id]` als Fußnote.
+
 <!-- section: numbering -->
 ## Nummerierungsstile und Dateischutz
 
 Es gibt hierarchische Stile sowie Beispiele für chinesische Amts- und Rechtstexte und traditionelle chinesische, japanische, koreanische und arabisch-indische Nummern. Ein Wechsel der Oberflächensprache wählt keinen anderen Stil. Die Auswahl eines Stils schreibt nichts in Markdown. Schreiben, Entfernen und Neuvergeben von Nummern sowie neue Beschriftungen oder Referenz-IDs können Dateien ändern. Prüfe die Vorschau und sichere wichtige Notizen; veränderte Überschriften können bestehende Links ungültig machen. Die Überschriftenebenen 7–9 sind eine Erweiterung.
+
+Beim Schreiben von Nummern lassen sich unsichtbare U+2060-Markierungen einfügen. Diese experimentelle Option ist standardmäßig aus. Beim Bereinigen kannst du nur die Markierungen entfernen und die sichtbaren Nummern behalten. „Alles zurücksetzen“ entfernt die Number-Suite-Einstellungen dieser Notiz. Sie verwendet damit wieder die globalen Einstellungen, andere Eigenschaften bleiben erhalten.
 
 <!-- section: settings -->
 ## Einstellungen finden

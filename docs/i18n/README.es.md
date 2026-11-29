@@ -45,10 +45,14 @@ Figure: Architecture
 
 Al mover una leyenda o corregir las mayúsculas de su palabra clave, se conservan sus ID de bloque en la misma línea o en líneas posteriores. Las referencias de bloque siguen apuntando a esa leyenda.
 
+La numeración de los enlaces normales a títulos de la misma nota (por ejemplo, `[[#Plan]]`) se activa por separado y está desactivada por defecto. «Copiar referencia cruzada» reutiliza el ID de bloque existente. Si hace falta uno nuevo, puedes revisar el cambio antes de escribirlo. `[^footnote:id]` comparte la numeración de las notas al pie con `[^id]`.
+
 <!-- section: numbering -->
 ## Estilos y seguridad
 
 Hay estilos jerárquicos, ejemplos para documentos oficiales y jurídicos chinos y formatos de chino tradicional, japonés, coreano y dígitos arábigo-índicos. Cambiar el idioma no cambia automáticamente el estilo elegido. Elegir un estilo no escribe nada en Markdown. Escribir, quitar o renumerar títulos, crear leyendas o añadir identificadores de referencia sí puede modificar archivos. Revisa la vista previa y haz una copia de seguridad; algunos enlaces pueden dejar de funcionar. Los títulos de niveles 7 a 9 usan sintaxis ampliada.
+
+Al escribir números puedes añadir marcas invisibles U+2060. Es una opción experimental y está desactivada por defecto. La limpieza permite quitar solo las marcas y conservar los números visibles. «Restaurar todo» elimina los ajustes de Number Suite propios de esta nota, que vuelve a usar los globales. Las demás propiedades se conservan.
 
 <!-- section: settings -->
 ## Dónde ajustar las opciones

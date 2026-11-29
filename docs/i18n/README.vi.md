@@ -45,10 +45,14 @@ Figure: Architecture
 
 Khi di chuyển chú thích hoặc sửa chữ hoa, chữ thường của từ khóa, ID khối có sẵn trên cùng dòng hay các dòng sau vẫn đi cùng chú thích. Tham chiếu khối hiện có vẫn trỏ đến chú thích đó.
 
+Số trên liên kết thông thường đến tiêu đề trong cùng ghi chú (ví dụ `[[#Plan]]`) mặc định bị tắt và có thể bật riêng. Lệnh “Sao chép tham chiếu chéo” dùng lại ID khối đã có. Nếu cần ID mới, bạn có thể xem trước thay đổi trước khi ghi. Chú thích `[^footnote:id]` được đánh số chung với `[^id]`.
+
 <!-- section: numbering -->
 ## Kiểu đánh số và bảo vệ tệp
 
 Có kiểu phân cấp thông thường, ví dụ cho văn bản hành chính và pháp lý Trung Quốc, cùng các kiểu chữ số Trung Quốc phồn thể, Nhật, Hàn và Ả Rập–Ấn Độ. Đổi ngôn ngữ giao diện không tự động đổi kiểu. Chọn kiểu cũng không ghi vào Markdown. Các lệnh ghi, xóa, đánh số lại, tạo chú thích hoặc thêm ID tham chiếu có thể sửa tệp. Hãy xem trước và sao lưu vì liên kết đến tiêu đề có thể bị ảnh hưởng. Tiêu đề cấp 7–9 dùng cú pháp mở rộng.
+
+Khi ghi số, bạn có thể thêm dấu U+2060 vô hình. Tùy chọn thử nghiệm này mặc định bị tắt. Khi dọn dẹp, bạn có thể chỉ xóa dấu và giữ lại số hiển thị. “Khôi phục tất cả” xóa thiết lập Number Suite riêng của ghi chú này để ghi chú dùng lại thiết lập chung. Các thuộc tính khác vẫn được giữ nguyên.
 
 <!-- section: settings -->
 ## Tìm phần cài đặt

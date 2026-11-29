@@ -45,10 +45,14 @@ Figure: Architecture
 
 Ao mover uma legenda ou corrigir as letras maiúsculas da palavra-chave, os IDs de bloco na mesma linha ou nas linhas seguintes permanecem com a legenda. As referências de bloco continuam apontando para ela.
 
+A numeração dos links comuns para títulos da mesma nota (como `[[#Plan]]`) é ativada separadamente e vem desativada. “Copiar referência cruzada” reutiliza o ID de bloco existente. Se for preciso criar um ID, confira a prévia antes da gravação. `[^footnote:id]` segue a mesma numeração de rodapé que `[^id]`.
+
 <!-- section: numbering -->
 ## Estilos e cuidado com os arquivos
 
 Há estilos hierárquicos, exemplos para documentos oficiais e jurídicos chineses e formatos de chinês tradicional, japonês, coreano e algarismos arábico-índicos. Mudar o idioma não troca automaticamente o estilo. Escolher um estilo não grava nada no Markdown. Escrever, remover e renumerar títulos, criar legendas e acrescentar IDs de referência podem modificar arquivos. Confira a prévia e faça backup: links para títulos podem deixar de funcionar. Os níveis 7 a 9 são uma extensão.
+
+Ao gravar os números, você pode incluir marcas invisíveis U+2060. Essa opção experimental vem desativada. A limpeza permite remover apenas as marcas e manter os números visíveis. “Restaurar tudo” remove as configurações do Number Suite específicas desta nota, que volta a usar as configurações globais. As outras propriedades são preservadas.
 
 <!-- section: settings -->
 ## Onde ajustar as opções
