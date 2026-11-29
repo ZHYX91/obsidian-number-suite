@@ -2,9 +2,14 @@
 
 All notable changes to Number Suite are documented here.
 
-## Unreleased
+## 0.10.1
 
 - Check all affected notes again before completing a batch or clearing its undo record. Keep concurrent edits and retain recovery when a rollback cannot fully complete.
+- Keep folder batches within their selected scope, apply current folder exclusions before writing, and show large preview summaries in pages.
+- Keep numbering tied to the note visible in Reading View. Move H7–H9 sections only when the open panes for the note agree on its source. A successful move remains one undoable edit.
+- Keep modified tab-navigation shortcuts with Obsidian and improve the first-use guides in all supported languages.
+
+[Compare 0.10.0 and 0.10.1](https://github.com/ZHYX91/obsidian-number-suite/compare/0.10.0...0.10.1)
 
 ## 0.10.0 - 2026-11-27
 
