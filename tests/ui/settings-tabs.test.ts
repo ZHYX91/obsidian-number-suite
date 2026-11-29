@@ -56,6 +56,31 @@ describe("settings tabs", () => {
     }
   });
 
+  it("leaves modified and previously handled navigation keys to the host", () => {
+    const container = document.createElement("div");
+    installHelpers(container);
+    document.body.append(container);
+    const select = vi.fn();
+    const layout = createSettingsTabs(container, definitions, "general", "Settings", scrollLabels, select);
+    const button = container.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
+    button.focus();
+    try {
+      for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+        const event = new KeyboardEvent("keydown", { key: "ArrowRight", [modifier]: true, bubbles: true, cancelable: true });
+        button.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+      }
+      const handled = new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true });
+      handled.preventDefault();
+      button.dispatchEvent(handled);
+      expect(document.activeElement).toBe(button);
+      expect(select).not.toHaveBeenCalled();
+    } finally {
+      layout.cleanup();
+      container.remove();
+    }
+  });
+
   it("uses a linked tablist and roving tabindex", () => {
     const container = document.createElement("div");
     installHelpers(container);
