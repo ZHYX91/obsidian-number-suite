@@ -478,18 +478,23 @@ export class NativeOutlineEnhancer {
       || this.sources.get(drag.path) !== drag.source) return;
     const file = this.plugin.app.vault.getAbstractFileByPath(drag.path);
     if (!(file instanceof TFile) || file !== drag.file) return;
-    let editors = this.plugin.app.workspace.getLeavesOfType("markdown")
+    const matchingViews = () => this.plugin.app.workspace.getLeavesOfType("markdown")
       .map((leaf) => leaf.view)
-      .filter((view): view is MarkdownView => view instanceof MarkdownView && view.file === file);
+      .filter((view): view is MarkdownView => view instanceof MarkdownView && view.file?.path === drag.path);
+    let editors = matchingViews();
     // Never fall back to the unrelated active editor or Vault.modify: editor
     // history owns the complete section move and its single undo/redo step.
     if (editors.length === 0) {
       const leaf = this.plugin.app.workspace.getLeaf("tab");
       await leaf.openFile(file);
       if (this.stopped || pathFor(entry.view) !== drag.path
+        || this.sources.get(drag.path) !== drag.source
+        || this.observed.get(entry.view) !== entry
         || this.plugin.app.vault.getAbstractFileByPath(drag.path) !== file) return;
-      editors = leaf.view instanceof MarkdownView && leaf.view.file === file ? [leaf.view] : [];
+      editors = matchingViews();
+      if (!(leaf.view instanceof MarkdownView) || !editors.includes(leaf.view)) return;
     }
+    if (editors.some((candidate) => candidate.file !== file)) return;
     const view = editors.find((candidate) => candidate.getMode() === "source");
     if (view == null) {
       if (editors.length > 0) {
