@@ -160,6 +160,8 @@ for (const file of ["docs/advanced.md", "docs/advanced.zh-CN.md"]) {
 }
 assert.ok(english.includes("blob/main/docs/advanced.md"),
   "Root README must direct advanced users to the full reference");
+assert.ok(chinese.includes("[DocWen Assistant](https://github.com/ZHYX91/obsidian-docwen-assistant/blob/main/docs/i18n/README.zh-CN.md)"),
+  "Chinese Word export instructions must link to the Chinese DocWen Assistant guide");
 assert.ok(chinese.includes("](../advanced.zh-CN.md)"),
   "Chinese README must link to its advanced reference");
 
