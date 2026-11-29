@@ -175,9 +175,15 @@ With the official scheme enabled and a virtual number of `1`, showing both numbe
 
 In the template editor, `arabic` still means the familiar Western digits `1, 2, 3`; use `arabic_indic` for `١، ٢، ٣`. Traditional Chinese has separate `chinese_traditional_lower` and `chinese_traditional_upper` formats. All styles can be previewed before use.
 
-Templates use `{heading-level.number-format}` placeholders, such as `{1.arabic}` or
-`{2.chinese_lower}`. Supported formats are Arabic, full-width Arabic, lower/upper Chinese, circled,
-upper/lower Latin letters, and upper/lower Roman numerals.
+Use a level and a format in each placeholder, for example `{1.arabic}` or `{2.chinese_lower}`. The template editor accepts these format names.
+
+| Number style | Format names |
+| --- | --- |
+| Digits | `arabic`, `arabic_full`, `arabic_indic` |
+| Chinese numerals | `chinese_lower`, `chinese_upper`, `chinese_traditional_lower`, `chinese_traditional_upper` |
+| Circled digits | `circled` |
+| Latin letters | `letter_upper`, `letter_lower` |
+| Roman numerals | `roman_upper`, `roman_lower` |
 
 An empty Hn template does not output a number, but that heading remains structural: it increments
 its counter, resets deeper counters, and can be referenced by descendant templates. A non-empty Hn

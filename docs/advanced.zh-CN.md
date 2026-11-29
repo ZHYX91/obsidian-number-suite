@@ -138,9 +138,15 @@ H7–H9 仅在同父同级标题之间拖动完整章节，包含正文、题注
 
 模板里的 `arabic` 继续表示西文数字 `1, 2, 3`；若需要 `١، ٢، ٣`，请使用 `arabic_indic`。繁体中文数字可选 `chinese_traditional_lower` 和 `chinese_traditional_upper`，均可先预览效果。
 
-模板使用 `{标题层级.数字格式}` 占位符，例如 `{1.arabic}` 或 `{2.chinese_lower}`。支持
-阿拉伯数字、全角阿拉伯数字、中文小写/大写、带圈数字、拉丁字母大写/小写和罗马数字
-大写/小写。
+每个占位符由标题级别和数字格式组成，例如 `{1.arabic}`、`{2.chinese_lower}`。模板编辑器支持以下格式名。
+
+| 编号样式 | 格式名 |
+| --- | --- |
+| 数字 | `arabic`, `arabic_full`, `arabic_indic` |
+| 中文数字 | `chinese_lower`, `chinese_upper`, `chinese_traditional_lower`, `chinese_traditional_upper` |
+| 带圈数字 | `circled` |
+| 拉丁字母 | `letter_upper`, `letter_lower` |
+| 罗马数字 | `roman_upper`, `roman_lower` |
 
 空的 Hn 模板不输出序号，但该标题仍属于结构：它会增加本层计数、重置更深层计数，并可由
 后代模板引用。非空 Hn 模板必须包含 Hn 占位符，且不能引用更深层级。每个标题层级使用自己的编号模板。模板必须为单行、不能以空白开头，也不能包含 HTML 注释或 U+2060 来源标记。
