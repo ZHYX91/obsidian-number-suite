@@ -112,7 +112,8 @@ describe("native Outline section gestures", () => {
     Object.assign(h.markdown, { getMode: () => "preview", getViewData: () => source + "new reading text" });
     drag(h.row(6), "drop");
     expect(h.transaction).not.toHaveBeenCalled();
-    expect((Notice as unknown as { messages: string[] }).messages.at(-1)).toBe(createTranslator("zh")("notice.editModeRequired"));
+    const notices = (Notice as unknown as { messages: string[] }).messages;
+    expect(notices[notices.length - 1]).toBe(createTranslator("zh")("notice.editModeRequired"));
     h.enhancer.stop();
   });
   it("rejects a stale editor even if the Outline snapshot has not refreshed", () => {
