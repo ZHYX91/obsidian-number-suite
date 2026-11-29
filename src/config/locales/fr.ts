@@ -206,7 +206,7 @@ export const LOCALE_FR: Readonly<Record<string, string>> = {
   "settings.headings.guide.conceal": "« Masquer les numéros enregistrés » ne masque que les préfixes reconnus avec certitude, sans les supprimer.",
   "settings.headings.guide.together": "Activez les deux options pour masquer le numéro écrit et afficher celui du style choisi à sa place. Markdown reste inchangé.",
   "settings.headings.guide.views": "Sous « Affichage et traitement par lot », choisissez les vues qui affichent les numéros. Le mode Source montre le Markdown original par défaut.",
-  "settings.headings.guide.write": "Vous voulez enregistrer les numéros dans Markdown ? Utilisez une opération avec aperçu dans « Écriture et nettoyage ».",
+  "settings.headings.guide.write": "Pour enregistrer les numéros dans Markdown, ouvrez la note en mode édition. Dans la barre latérale, sélectionnez « {tab} », puis « {action} ». Vérifiez l’aperçu avant d’appliquer les modifications.",
   "settings.captions": "Numérotation des légendes",
   "settings.captions.enable": "Afficher les numéros virtuels des légendes",
   "settings.captions.enable.desc": "Numéroter chaque légende reconnue.",

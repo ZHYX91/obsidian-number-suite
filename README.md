@@ -4,54 +4,6 @@
 
 Turn on **Show virtual numbers** to display heading numbers without rewriting heading text. Number Suite can also display numbers for captions, references, footnotes, and endnotes. To put heading numbers into Markdown, run **Write numbers** or **Renumber** separately, review the preview, and confirm. You can also hide numbers already written in a note without deleting them. Everything runs locally.
 
-<!-- section: screenshots -->
-## Screenshots
-
-### See numbering without changing a note
-
-See virtual heading numbers, caption numbers, same-file references, footnotes, and endnotes together
-without changing the stored Markdown.
-
-![Number Suite display-only heading, caption, reference, footnote, and endnote numbers](https://raw.githubusercontent.com/ZHYX91/obsidian-number-suite/main/docs/assets/number-suite-document-numbers-en.png)
-
-### Preview a batch before writing to Markdown
-
-Expand a file to see which numbers will change and check its warnings. This example shows the batch preview with sample notes.
-
-![Number Suite preview of heading number writes](https://raw.githubusercontent.com/ZHYX91/obsidian-number-suite/main/docs/assets/number-suite-write-preview-en.png)
-
-<!-- section: features -->
-## Features
-
-- Show calculated heading numbers in Live Preview and Reading View without changing Markdown.
-- Conceal recognized stored numbers while keeping the source unchanged and accessible.
-- Combine virtual display and concealment to replace one recognized stored prefix visually.
-- Preview and then write, remove, or renumber headings in the current note.
-- Number headings in a folder or vault after reviewing a preview. If files change after preview, the operation stops; completed batches can be undone.
-- Use built-in hierarchical, Chinese official-document, and legal-document schemes.
-- Create multiple custom schemes with validated H1-H9 templates and retained cleanup history.
-- Use exact seven-, eight-, or nine-hash source lines as DocWen-compatible H7-H9 extensions.
-- Enhance native Obsidian Outline with H1-H9 headings and Figure, Table, Equation, and Code
-  captions; select an item to navigate to its source line.
-- Explore the current document in a 2D heading mind map with optional structure editing. Each heading is a card whose
-  left handle shows its effective number when available and whose right handle shows and toggles
-  the number of direct child headings.
-- Exclude an exact heading or its whole subtree without consuming a number.
-- Show `Figure:`, `Table:`, `Equation:`, and `Code:` captions as filled pills, with optional
-  display-only numbers. Each type counts across the note by default. In **Captions**, you can restart numbering at a chosen heading level, for example **Figure 1.2-1**.
-- Center each caption type independently; Figure and Equation captions are centered by default,
-  while Table and Code captions follow the current theme.
-- Place each bound caption above or below its object in Live Preview and Reading View without
-  rewriting Markdown; newly created captions are stored above their object.
-- Show a structured hover card on an image or its Figure caption, with the rendered caption as the
-  title and meaningful image replacement text as the content.
-- Show explicit `@[[...]]` links to headings and captions in the same note as clickable labels, with numbers when available. Use `@[[#^block-id]]` when the block ID belongs to the heading or caption. Links to ordinary paragraph blocks keep Obsidian’s native behavior.
-- Copy a stable cross-reference from a heading or caption context menu, reusing an existing block ID
-  or previewing one new ID before it is created.
-- Show footnotes as `1`, `2`, `3` and endnotes as `E1`, `E2`, `E3` for `[^id]`,
-  `[^footnote:id]`, and `[^endnote:id]`; repeated references reuse the first number.
-- Override display, concealment, scheme, starting counters, counts of initial sections to skip, or full opt-out per note.
-
 <!-- section: requirements-and-compatibility -->
 ## Requirements and compatibility
 
@@ -76,9 +28,9 @@ Download the versioned ZIP from [GitHub Releases](https://github.com/ZHYX91/obsi
 <!-- section: usage -->
 ## Usage
 
-Open a Markdown note, then run **Open current note controls** from the command palette. This opens the **Current note** sidebar even if the ribbon is hidden.
+Open a Markdown note with a heading such as `## Results`. In **Settings → Number Suite → Heading numbering**, turn on **Show virtual numbers**. Open Live Preview or Reading View to see the result.
 
-To see heading numbers without rewriting the headings, enable **Show virtual numbers** under **Heading numbering**. To save numbers into Markdown for other tools, use **Write numbers** from the sidebar's **Current note** panel and review the preview before applying.
+To save the numbers in the file, open the note in editing mode and run **Open current note controls**. In **Edit note text**, choose **Write numbers to current note**, check the note and proposed changes, then apply. Changing heading text can break existing links to that heading.
 
 | Source state | Desired result | Action | Rewrites heading text |
 |---|---|---|---|
@@ -88,7 +40,7 @@ To see heading numbers without rewriting the headings, enable **Show virtual num
 | Stored number | Replace it with a calculated display number | Enable virtual numbers and concealment | No |
 | Stored number | Remove it from the file | Remove heading numbers | Yes |
 
-Current note keeps the filename, automatic status and three main choices compact, with secondary help in tooltips and advanced rules and file operations collapsed. Normal saved status takes no extra space; saving and errors remain visible. Per-note display choices save Properties in the note; the display itself does not rewrite headings.
+Per-note display choices are saved in Properties. When a note changes after you open a write preview, open a fresh preview before applying.
 
 Previews group changes and warnings by file, with counts beside each filename. Expand a file and use its load-more button to inspect all results. Disabling the plugin stops further batch changes. A note that was already saving may finish. If you edited it before Number Suite could undo that change, keep `recovery.json` in the plugin folder and check the note before trying Undo again.
 
@@ -96,26 +48,9 @@ The global stored-number recognition setting controls which heading prefixes can
 It offers three options: Number Suite markers only, numbers matching known schemes (the default),
 or also common handwritten numbers. Each note can override whether to hide stored numbers.
 
-The ribbon directly opens **Current note** in the persistent sidebar, with **Display & numbering** and **Edit note text** tabs. Native **Outline** shows enhanced H1-H9 headings and captions. Enable the core Outline plugin yourself; Number Suite provides guidance when disabled. Legacy commands and workspace states migrate compatibly. Single-note file-changing commands open a preview inside **Edit note text**, with a fixed target, counts and Back/Cancel/Apply. Switching notes or tabs keeps the original preview target; changed source requires a fresh preview. Back, Cancel and successful Apply return to the **Edit note text** action list. Batch previews remain wide dialogs and scheme editing stays in global settings. Writing or removing a number changes the heading
-text and can invalidate `[[Note#Heading]]` links, heading embeds, or external anchors; the plugin
-does not guess and rewrite those links.
+Enable Obsidian’s core **Outline** plugin to navigate headings and captions there. In its toolbar, use **Display options** to choose which labels to show.
 
-Use **Open heading mind map** from the command palette or the source-bound map buttons in native Outline or Current note to open
-the current Markdown note as an ordered heading tree. For an external Markdown file, the map reads
-the open editor and heading navigation returns to that pane. Structure editing is available for vault notes. A file card connects all top-level headings
-and remains visible even when the note has none. It shows the file name, a file icon and the number
-of top-level headings; it never replaces a same-name H1. The initial overview shows the first two levels of the heading tree at a readable size. Click the file name above the map to return from a subtree, or the
-zoom percentage to restore 100%. The left heading-card handle shows the virtual number that is
-actually displayed, or a reliably recognized visible stored number; otherwise it falls back to the
-heading level. The right arrow shows the direct-child count and toggles the branch; leaves show neither an arrow nor zero. Select a card and switch between the whole document and that heading's subtree, show 1, 2,
-3, or all structural depths, and switch between left-to-right and top-to-bottom layout. Search shows
-the current match count; Enter and Shift+Enter move forward and backward through matches without
-changing structural counts. Drag empty space or scroll to pan, hold Ctrl/Cmd while scrolling to zoom
-around the pointer, use two-finger pinch zoom on touch devices, and use +, -, 0 or the toolbar
-controls for zoom/Fit. Double-click a heading card or press Enter on its body to jump to its exact
-source line. The map normally browses without writing and never counts captions as child headings. Explicit **Adjust structure** mode supports same-parent, same-level whole-section dragging and up/down buttons. The mode has a visible label and move controls; highlighted targets and before/after insertion lines show the drop position. Invalid destinations and unavailable or changed source show concise reasons. Moves require unchanged source and support native Undo/Redo.
-
-General provides a default-on Enhance native Outline switch. Turning it off removes enhancements and the map entry while retaining preferences, without enabling core Outline. Its toolbar Display options menu has four shared persistent choices: heading numbers, heading levels when unnumbered, H7–H9, and captions. These affect Outline only; existing saved off values remain off. A filled badge shows the calculated number. A separate outlined badge can show a visible number already written in the heading. If neither is shown, you can display the heading level (H1–H9). Hover identifies its level. Caption leaves keep their type icon, localized ordinal and secondary title, without pills or expand arrows. Native navigation and effective body numbering remain unchanged.
+Run **Open heading mind map** to browse the note. To reorder sections, turn on **Adjust structure**. To move a whole section under a different heading, first enable **Display & appearance → Allow drag-and-drop to change a heading’s parent** (off by default). Drop it on the new parent or select **Move section** to choose a destination. This changes the Markdown and supports Undo.
 
 ### Extended H7–H9 headings
 
@@ -135,6 +70,30 @@ Use `@[[#Heading]]` or `@[[#Figure: Architecture]]` for a display-only reference
 
 For exact syntax, object-placement ambiguity, IDs and editor behavior, read the [advanced numbering, captions and references guide](https://github.com/ZHYX91/obsidian-number-suite/blob/main/docs/advanced.md).
 
+<!-- section: screenshots -->
+## Screenshots
+
+### See numbering without changing a note
+
+See virtual heading numbers, caption numbers, same-file references, footnotes, and endnotes together
+without changing the stored Markdown.
+
+![Number Suite display-only heading, caption, reference, footnote, and endnote numbers](https://raw.githubusercontent.com/ZHYX91/obsidian-number-suite/main/docs/assets/number-suite-document-numbers-en.png)
+
+### Preview a batch before writing to Markdown
+
+Expand a file to see which numbers will change and check its warnings. This example shows the batch preview with sample notes.
+
+![Number Suite preview of heading number writes](https://raw.githubusercontent.com/ZHYX91/obsidian-number-suite/main/docs/assets/number-suite-write-preview-en.png)
+
+<!-- section: features -->
+## Features
+
+- Show, hide, or write heading numbers. Preview any write, cleanup, or renumbering before applying it to a note, folder, or vault.
+- Choose a numbering scheme, make your own, or override the scheme and starting number for one note.
+- Navigate headings and captions in the native Outline or browse headings in a mind map.
+- Number figures, tables, equations, code listings, footnotes, and endnotes. Link to headings and captions in the same note.
+
 <!-- section: settings -->
 ## Settings
 
@@ -149,23 +108,6 @@ The seven settings tabs are General, Heading numbering, Captions, Links & refere
 The selected scheme controls both virtual display and any later file operation, but **selecting a scheme does not write to the note**. The display updates immediately only where virtual numbering is enabled. Writing or renumbering still requires a separate command, preview, and confirmation.
 
 Alongside the existing hierarchical, Chinese-official and legal schemes, there are optional Traditional Chinese, Japanese, Korean and Arabic-Indic chapter/section styles. These are **examples of writing conventions, not national standards for every document**. The plugin may suggest a scheme based on interface language, but never silently selects it, and changing interface language never changes your scheme. You can choose any scheme regardless of interface language.
-
-In the template editor, `arabic` still means the familiar Western digits `1, 2, 3`; use `arabic_indic` for `١، ٢، ٣`. Traditional Chinese has separate `chinese_traditional_lower` and `chinese_traditional_upper` formats. All styles can be previewed before use.
-
-Templates use `{heading-level.number-format}` placeholders, such as `{1.arabic}` or
-`{2.chinese_lower}`. Supported formats are Arabic, full-width Arabic, lower/upper Chinese, circled,
-upper/lower Latin letters, and upper/lower Roman numerals.
-
-An empty Hn template does not output a number, but that heading remains structural: it increments
-its counter, resets deeper counters, and can be referenced by descendant templates. A non-empty Hn
-template must include an Hn placeholder and must not reference a deeper heading level. Each heading level uses its own template. Templates must be single-line, must not
-start with whitespace, and must not contain HTML comments or U+2060 source markers. A bare letter or
-Roman-numeral counter is rejected unless the template adds an explicit delimiter, such as
-`{1.letter_lower}.`.
-
-Custom schemes may exclude exact logical heading titles. A whole-subtree exclusion skips the
-heading and all descendants; a heading-only exclusion leaves descendants to the selected
-skipped-level strategy. Exclusions do not use fuzzy matching or regular expressions.
 
 ### Cleanup and source markers
 
@@ -183,31 +125,7 @@ Current note offers independent inheritance for virtual numbers, stored-number v
 plugin Properties. Returning a control to **Follow global** deletes that property; **Restore all**
 removes every Number Suite override and preserves unrelated Properties.
 
-```yaml
----
-number-suite:
-  - heading.virtual=true
-  - heading.hide-stored=true
-  - heading.scheme=hierarchical-h2
-  - heading.first-number.h2=4
-  - heading.skip-first.h2=1
-  - heading.skip-per-parent.h2=1
----
-```
-
-In this example, `heading.skip-first.h2=1` picks the first non-empty H2 in the note. `heading.skip-per-parent.h2=1` picks the first non-empty H2 under each H1. When they pick the same section, it is skipped once with all its subheadings. The next H2 under the first H1 is `4` and its first H3 is `4.1`.
-
-H1 has only the note-wide count. For H2–H9, the nearest preceding heading of a higher level is the parent, or the note itself if none exists. Each parent starts its own count. Both rules count headings in source order, including headings inside sections already skipped. Skipped headings receive no number and do not advance numbering.
-Use `number-suite: [disabled=true]` to opt the note out of display and file operations. Cleanup
-scope is deliberately not note metadata; choose it in each cleanup or renumber preview.
-
-Legacy Number Suite Properties remain readable. An explicit change in Current note migrates that
-note to the canonical list and removes only the old Number Suite fields. Equivalent old/new values
-are accepted; conflicts, duplicate directives, unknown directives, invalid values, and unavailable
-schemes fail closed.
-
-Current-note number fields keep a local draft while you type and commit a valid value on Enter or when leaving the field.
-Failed input remains available for Retry, and outline navigation stays in the originating pane.
+For custom template syntax, YAML examples, and skip rules, see [Advanced numbering rules](https://github.com/ZHYX91/obsidian-number-suite/blob/main/docs/advanced.md).
 
 <!-- section: limitations -->
 ## Limitations

@@ -206,7 +206,7 @@ export const LOCALE_DE: Readonly<Record<string, string>> = {
   "settings.headings.guide.conceal": "„Gespeicherte Nummern ausblenden“ verbirgt nur eindeutig erkannte Präfixe und löscht sie nicht.",
   "settings.headings.guide.together": "Sind beide Optionen aktiv, wird eine vorhandene Nummer ausgeblendet und eine Nummer nach dem gewählten Schema angezeigt. Markdown bleibt unverändert.",
   "settings.headings.guide.views": "Lege unter „Anzeige und Stapelverarbeitung“ fest, in welchen Ansichten Nummern erscheinen. Der Quellmodus zeigt standardmäßig das gespeicherte Markdown.",
-  "settings.headings.guide.write": "Sollen die Nummern tatsächlich in Markdown stehen? Verwende unter „Schreiben und Bereinigen“ einen Vorgang mit Vorschau.",
+  "settings.headings.guide.write": "Um die Nummern in Markdown zu speichern, öffne die Notiz im Bearbeitungsmodus. Wähle in der Seitenleiste unter „{tab}“ die Aktion „{action}“. Prüfe die Vorschau, bevor du die Änderungen übernimmst.",
   "settings.captions": "Beschriftungsnummerierung",
   "settings.captions.enable": "Virtuelle Beschriftungsnummern anzeigen",
   "settings.captions.enable.desc": "Erkannte Beschriftungen nummerieren.",

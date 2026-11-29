@@ -5,11 +5,11 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 const englishPath = "README.md";
 const chinesePath = "docs/i18n/README.zh-CN.md";
 const sections = [
-  "screenshots",
-  "features",
   "requirements-and-compatibility",
   "installation",
   "usage",
+  "screenshots",
+  "features",
   "settings",
   "limitations",
   "privacy-and-security",
@@ -121,7 +121,7 @@ for (const { path } of editions.slice(2)) {
   const messages = new Map([...catalog.matchAll(/^ {2}"([^"]+)":\s*("(?:\\.|[^"\\])*"),?$/gmu)]
     .map(([, key, value]) => [key, JSON.parse(value)]));
   const quickStart = source.split("<!-- section: quick-start -->")[1]?.split("<!-- section: captions -->")[0] ?? "";
-  for (const key of ["settings.showVirtual", "sidebar.tab.edit"]) {
+  for (const key of ["settings.showVirtual", "sidebar.tab.edit", "command.write.current", "command.headingMap.open", "settings.allowHeadingLevelDragReparenting", "headingMap.rearrange.chooseParent"]) {
     const label = messages.get(key);
     assert.ok(label && quickStart.includes(label), `${path}: quick start must use the localized control for ${key}`);
   }

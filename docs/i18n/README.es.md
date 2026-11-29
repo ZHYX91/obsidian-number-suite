@@ -24,11 +24,11 @@ Abre una nota Markdown y ejecuta **Abrir los controles de la nota actual** desde
 
 1. En **Ajustes → Number Suite → Numeración de títulos**, activa **« Mostrar números virtuales »**.
 2. Abre la vista previa en directo o la vista de lectura. Los números aparecen junto a los títulos, pero el archivo sigue igual.
-3. Para guardar los números en Markdown, abre **Nota actual → Editar el texto**. Elige escribir o volver a numerar, revisa la vista previa y confirma los cambios.
+3. Para guardar los números en Markdown, abre la nota en modo de edición. En la barra lateral, selecciona «**Editar el texto**» y luego «**Escribir números en la nota actual**». Revisa la vista previa antes de aplicar los cambios.
 
 Las opciones de cada nota se guardan en Properties; la visualización no reescribe los títulos. La vista previa agrupa cambios y avisos por archivo y muestra sus cantidades. Despliega un archivo y carga más resultados para revisarlos todos. Desactivar el complemento detiene nuevas escrituras de lotes o de Deshacer; una escritura ya iniciada puede terminar. Si no se puede revertir con seguridad, conserva `recovery.json` en la carpeta del complemento y revisa primero las notas.
 
-La nota actual muestra de forma compacta el nombre, el estado automático y tres opciones principales; el guardado en curso y los errores siguen visibles. Las acciones sobre una sola nota pasan a una página de vista previa en la barra lateral, con destino fijo y Volver/Cancelar/Aplicar. Cambiar de nota no cambia el destino; si cambia el texto, hay que crear otra vista previa. Los lotes mantienen un diálogo ancho. El modo de estructura muestra su nombre, botones de movimiento, destino resaltado y líneas de inserción antes/después, con motivos breves para destinos inválidos o fuentes no disponibles.
+Usa **Abrir el mapa mental de títulos** para recorrer la nota y **Ajustar estructura** para reordenar secciones. Para colocar una sección entera bajo otro título, activa **Visualización y apariencia → Permitir cambiar el encabezado padre al arrastrar** (desactivado de forma predeterminada). Suelta la sección en el centro del título de destino o elige el destino con **Mover sección**. El cambio se guarda en Markdown y se puede deshacer.
 
 <!-- section: captions -->
 ## Leyendas y referencias
@@ -54,15 +54,6 @@ Hay estilos jerárquicos, ejemplos para documentos oficiales y jurídicos chinos
 ## Dónde ajustar las opciones
 
 Las opciones de procesamiento por lotes están en **Escritura y limpieza**, los enlaces en **Enlaces y referencias** y el aspecto de los números en **Visualización y apariencia**.
-
-
-Los ajustes tienen siete pestañas. General activa por defecto la mejora del esquema nativo. Desactivarla conserva preferencias y nunca activa el complemento principal. El menú de visualización del esquema guarda cuatro opciones comunes: números, niveles sin número, H7–H9 y leyendas; solo afectan al esquema. El número calculado lleva un distintivo relleno y el número escrito visible, uno con borde. Pueden aparecer juntos. Si no hay número, puedes mostrar el nivel (Hn). Nota actual hereda o sustituye por separado números virtuales, visibilidad de números guardados y estilo, con estado automático. Las reglas de inicio y omisión están plegadas y se añaden según necesidad. Desactivar conserva las opciones; escritura y limpieza siguen requiriendo vista previa. Las hojas del mapa no muestran 0. Diseño y profundidad están en un menú secundario; botones de movimiento y destinos solo aparecen al ajustar estructura.
-
-El esquema nativo y Nota actual abren el mapa para su propio archivo. «Ajustar estructura» mueve secciones completas del mismo padre y nivel mediante arrastre o botones arriba/abajo, rechaza texto modificado y admite Deshacer/Rehacer. Un clic navega por referencias explícitas; F2 o la acción móvil edita la fuente. La numeración de enlaces Wiki a títulos del mismo archivo está desactivada por defecto; funciona en vista previa y lectura, también con nombre de archivo, conservando alias y acciones nativas.
-
-Si la numeración parte de H2 con el número inicial 4, `heading.skip-first.h2=1` omite la primera sección H2 no vacía de la nota. `heading.skip-per-parent.h2=1` omite la primera bajo cada H1. Si ambas reglas coinciden, la sección se omite una sola vez con todos sus subtítulos. El siguiente H2 bajo el primer H1 recibe `4` y su primer H3, `4.1`. Para H1 solo se cuenta en toda la nota. **Quitar regla** borra todos los ajustes de ese nivel.
-
-Cada regla cuenta los títulos en su orden original, incluso dentro de secciones omitidas. Si falta el nivel superior inmediato, se usa el título superior más cercano o, si no hay ninguno, la raíz de la nota.
 
 <!-- section: limitations -->
 ## Alcance y límites
