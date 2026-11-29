@@ -30,6 +30,7 @@ function visibleMarkers(value: string): string {
   return value.replace(new RegExp(WORD_JOINER, "gu"), "⟪WJ⟫");
 }
 
+const DOCUMENT_PAGE_SIZE = 100;
 const CHANGE_PAGE_SIZE = 500;
 const WARNING_PAGE_SIZE = 200;
 
@@ -43,6 +44,7 @@ export class ChangePreviewPane {
   private readonly abort = (): void => { this.applying = false; this.close(); };
   private documents: readonly PreviewDocument[];
   private cleanupScope: CleanupScope | null;
+  private visibleDocumentLimit = DOCUMENT_PAGE_SIZE;
   private readonly visibleChangeLimits = new Map<string, number>();
   private readonly visibleWarningLimits = new Map<string, number>();
   private readonly expandedPaths = new Set<string>();
@@ -116,7 +118,7 @@ export class ChangePreviewPane {
       confirm?.setButtonText(batch ? t("batch.confirm", { files }) : t("preview.confirm")).setDisabled(!canApply);
       const activeWasInResults = documents.contains(contentEl.ownerDocument.activeElement);
       documents.empty();
-      for (const document of this.documents) this.renderDocument(documents, document);
+      this.renderDocuments(documents);
       if (activeWasInResults) contentEl.querySelector("select")?.focus({ preventScroll: true });
     };
     if (batch) actions.addButton((button) => button.setButtonText(t("batch.back")).onClick(() => {
@@ -162,7 +164,32 @@ export class ChangePreviewPane {
     if (focusFeedback) feedback?.focus();
   }
 
-  private renderDocument(container: HTMLElement, document: PreviewDocument): void {
+  private renderDocuments(container: HTMLElement): void {
+    let shown = Math.min(this.visibleDocumentLimit, this.documents.length);
+    for (const document of this.documents.slice(0, shown)) this.renderDocument(container, document);
+    if (shown === this.documents.length) return;
+
+    const label = () => this.options.translate("preview.moreFiles", { count: this.documents.length - shown });
+    const more = container.createEl("button", {
+      text: label(), cls: "number-suite-preview-more", attr: { type: "button" },
+    });
+    more.addEventListener("click", () => {
+      if (this.closed || this.applying || this.replanning) return;
+      const next = Math.min(shown + DOCUMENT_PAGE_SIZE, this.documents.length);
+      const first = this.renderDocument(container, this.documents[shown]!);
+      for (let index = shown + 1; index < next; index++) this.renderDocument(container, this.documents[index]!);
+      shown = next;
+      this.visibleDocumentLimit = shown;
+      if (shown === this.documents.length) more.remove();
+      else {
+        more.setText(label());
+        container.appendChild(more);
+      }
+      first.focus();
+    });
+  }
+
+  private renderDocument(container: HTMLElement, document: PreviewDocument): HTMLElement {
     const t = this.options.translate;
     const section = container.createEl("details", { cls: "number-suite-preview-document" });
     section.open = this.expandedPaths.has(document.path);
@@ -225,6 +252,7 @@ export class ChangePreviewPane {
       if (section.open) { this.expandedPaths.add(document.path); if (!body.hasChildNodes()) renderBody(); }
       else { this.expandedPaths.delete(document.path); body.empty(); }
     });
+    return summary;
   }
 
   private async changeCleanupScope(scope: CleanupScope): Promise<void> {
@@ -244,6 +272,7 @@ export class ChangePreviewPane {
       if (this.closed || this.options.signal?.aborted) return;
       this.documents = documents;
       this.cleanupScope = scope;
+      this.visibleDocumentLimit = DOCUMENT_PAGE_SIZE;
       this.visibleChangeLimits.clear();
       this.visibleWarningLimits.clear();
       select.disabled = false;

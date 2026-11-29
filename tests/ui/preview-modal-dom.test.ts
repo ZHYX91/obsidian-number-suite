@@ -52,6 +52,43 @@ describe("batch setup and confirmation", () => {
   const t = createTranslator("zh");
   beforeEach(() => { installDomFixture(); document.body.replaceChildren(); });
 
+  it("pages file summaries, keeps keyboard focus and confirms all files even before paging", () => {
+    const plan = planHeadingTransform("# Title", "write", {
+      numbering: { scheme: BUILT_IN_SCHEMES.hierarchical, missingLevelStrategy: "fill-one", starts: {} },
+      writeMarkers: false, cleanupScope: "templates", templateSources: [], removeMultiplePrefixes: true, normalizeManualOnRenumber: true,
+    });
+    const documents = Array.from({ length: 1001 }, (_, index) => ({ path: `Note-${index}.md`, plan }));
+    const confirm = vi.fn(async () => true);
+    const open = () => {
+      const host = document.body.createDiv();
+      const pane = new ChangePreviewPane({ app: new App(), operation: "write", translate: createTranslator("en"),
+        documents, onConfirm: confirm }, host, document.body.createEl("h2"), host, vi.fn(),
+        { scope: "/", checked: documents.length, onBack: vi.fn() });
+      pane.onOpen();
+      return { contentEl: host, onClose: () => pane.onClose() };
+    };
+    const first = open();
+    expect(first.contentEl.querySelectorAll("details")).toHaveLength(100);
+    first.contentEl.querySelector<HTMLButtonElement>(".number-suite-preview-actions button:last-child")!.click();
+    expect(confirm).toHaveBeenCalledWith(documents);
+    first.onClose();
+
+    const modal = open();
+    const firstSummary = modal.contentEl.querySelector("summary");
+    const more = modal.contentEl.querySelector<HTMLButtonElement>(".number-suite-preview-documents > button")!;
+    expect(more.textContent).toContain("901");
+    more.focus();
+    more.click();
+    expect(modal.contentEl.querySelector("summary")).toBe(firstSummary);
+    expect(modal.contentEl.querySelectorAll("summary")).toHaveLength(200);
+    expect(document.activeElement).toBe(modal.contentEl.querySelectorAll("summary")[100]);
+    for (let page = 0; page < 9; page++) more.click();
+    expect(modal.contentEl.querySelectorAll("summary")).toHaveLength(1001);
+    expect(document.activeElement?.textContent).toContain("Note-1000.md");
+    expect(more.isConnected).toBe(false);
+    modal.onClose();
+  });
+
   function workflow(prepare: ConstructorParameters<typeof BatchModal>[3]) {
     const owner = new AbortController();
     const modal = new BatchModal(new App(), t, owner.signal, prepare);

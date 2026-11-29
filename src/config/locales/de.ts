@@ -500,6 +500,7 @@ export const LOCALE_DE: Readonly<Record<string, string>> = {
   "panel.conflict.value": "{name}: zuletzt gespeichert = {current}; deine Änderung = {desired}",
   "panel.conflict.apply": "Eigene Änderungen bei Konflikten übernehmen",
   "panel.conflict.reload": "Eigene Änderungen verwerfen und neu laden",
+  "preview.moreFiles": "Weitere Dateien anzeigen ({count} verbleibend)",
   "preview.moreWarnings": "Weitere Warnungen anzeigen ({count} verbleibend)",
   "preview.warning.empty-heading": "Übersprungen: Diese Überschrift enthält keinen Text. Füge einen Titel hinzu, damit sie nummeriert werden kann.",
   "preview.warning.missing-parent": "Wegen der Regel für fehlende Ebenen übersprungen. Prüfe die Überschriftenhierarchie oder das Nummerierungsschema.",

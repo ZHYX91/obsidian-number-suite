@@ -500,6 +500,7 @@ export const LOCALE_KO: Readonly<Record<string, string>> = {
   "panel.conflict.value": "{name}: 최근 저장된 값 = {current}; 내 변경 = {desired}",
   "panel.conflict.apply": "충돌한 설정에 내 변경 적용",
   "panel.conflict.reload": "내 변경을 버리고 다시 불러오기",
+  "preview.moreFiles": "파일 더 보기 ({count}개 남음)",
   "preview.moreWarnings": "경고 더 보기 ({count}개 남음)",
   "preview.warning.empty-heading": "건너뜀: 이 제목에 텍스트가 없습니다. 제목을 입력하면 번호를 매길 수 있습니다.",
   "preview.warning.missing-parent": "누락된 단계 처리 규칙에 따라 건너뛰었습니다. 제목 단계나 번호 형식을 확인하세요.",

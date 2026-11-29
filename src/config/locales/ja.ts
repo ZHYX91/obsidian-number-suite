@@ -500,6 +500,7 @@ export const LOCALE_JA: Readonly<Record<string, string>> = {
   "panel.conflict.value": "{name}: 保存済みの値 = {current}、あなたの変更 = {desired}",
   "panel.conflict.apply": "競合している設定に自分の変更を適用",
   "panel.conflict.reload": "自分の変更を破棄して再読み込み",
+  "preview.moreFiles": "ファイルをさらに表示（残り {count} 件）",
   "preview.moreWarnings": "残りの警告を表示（{count} 件）",
   "preview.warning.empty-heading": "スキップ: 見出しの文字がありません。文字を追加すると番号を付けられます。",
   "preview.warning.missing-parent": "階層の飛び越しに関する規則によりスキップしました。見出し階層か番号方式を確認してください。",

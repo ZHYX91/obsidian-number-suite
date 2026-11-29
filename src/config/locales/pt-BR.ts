@@ -500,6 +500,7 @@ export const LOCALE_PT_BR: Readonly<Record<string, string>> = {
   "panel.conflict.value": "{name}: último valor salvo = {current}; sua alteração = {desired}",
   "panel.conflict.apply": "Aplicar minhas alterações às configurações em conflito",
   "panel.conflict.reload": "Descartar minhas alterações e recarregar",
+  "preview.moreFiles": "Mostrar mais arquivos (restam {count})",
   "preview.moreWarnings": "Mostrar mais avisos (a exibir: {count})",
   "preview.warning.empty-heading": "Ignorado: este título está vazio. Adicione texto para numerá-lo.",
   "preview.warning.missing-parent": "Ignorado pela regra de níveis ausentes. Confira a hierarquia ou o estilo de numeração.",
