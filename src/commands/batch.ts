@@ -1,3 +1,4 @@
+import { displayedMarkdown } from "../adapters/markdown-source-binding";
 import { App, MarkdownView, Notice, TFile, TFolder } from "obsidian";
 
 import type { Translate } from "../config/i18n";
@@ -202,8 +203,8 @@ export class BatchController {
         }
         remainingSources.delete(item.path);
       }
+      await this.verifyCompletedWrites(verified);
       this.assertActive();
-      if (!this.bindingsAreCurrent(verified)) throw new BatchChangedError();
       await this.persistence.setLastBatch(null);
       this.notify(translate("notice.undoDone", { count: restored.length }));
     } catch (error) {
@@ -317,6 +318,26 @@ export class BatchController {
 
   private bindingsAreCurrent(files: readonly BoundBatchFile[]): boolean {
     return files.every((item) => this.fileBindingIsCurrent(item.file, item.path));
+  }
+
+  private async verifyCompletedWrites(files: readonly BoundBatchFile[]): Promise<void> {
+    for (const item of files) {
+      this.assertActive();
+      if (!this.fileBindingIsCurrent(item.file, item.path)
+        || await this.app.vault.read(item.file) !== item.after) throw new BatchChangedError();
+    }
+    if (!this.bindingsAreCurrent(files)) throw new BatchChangedError();
+
+    const filesByPath = new Map(files.map((item) => [item.path, item]));
+    for (const view of this.openMarkdownViews()) {
+      const item = filesByPath.get(view.file?.path ?? "");
+      if (item == null) continue;
+      const current = displayedMarkdown(view);
+      // Obsidian may still be propagating the exact write to another pane.
+      if (view.file !== item.file || (current !== item.before && current !== item.after)) {
+        throw new BatchChangedError();
+      }
+    }
   }
 
   private openMarkdownViewsCompatible(
@@ -596,8 +617,8 @@ export class BatchController {
         status: "applied",
         files: pendingSnapshot.files.map((item) => ({ ...item })),
       };
+      await this.verifyCompletedWrites(files);
       this.assertActive();
-      if (!this.bindingsAreCurrent(files)) throw new BatchChangedError();
       await this.persistence.setLastBatch(appliedSnapshot);
       this.notify(translate("notice.batchApplied", { count: modified.length }));
     } catch (error) {

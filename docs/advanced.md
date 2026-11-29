@@ -16,6 +16,8 @@ Roman numeral templates support values from 1 to 3999. Preview checks every gene
 
 A failed batch or Undo can also fail while restoring earlier writes. The result reports how many files were restored, failed to restore, or have an unconfirmed outcome, and identifies the files to inspect. Existing recovery data is retained where storage permits; a separate message reports an unconfirmed recovery save. Keep copies and review affected files before retrying Undo last batch. Concurrent edits are preserved, so a partial recovery must not be treated as a successful full restore.
 
+Before reporting completion, a batch or Undo rereads all affected files and checks their open panes. If a previously processed file has changed, only writes whose original file identity and content still match can be rolled back.
+
 ## Extended H7-H9 headings
 
 Number Suite and DocWen share an explicit extension for Word heading levels 7 through 9. Write

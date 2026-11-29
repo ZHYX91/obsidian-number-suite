@@ -974,6 +974,27 @@ describe("BatchController apply", () => {
 });
 
 describe("batch write boundary recovery", () => {
+  it.each(["apply", "undo"] as const)("preserves a previously written file changed while the final %s write settles", async (mode) => {
+    const recovery = await snapshot({ "a.md": "after-a", "b.md": "after-b" });
+    const test = harness(mode === "apply"
+      ? { "a.md": "before-a", "b.md": "before-b" }
+      : { "a.md": "after-a", "b.md": "after-b" }, mode === "undo" ? recovery : null);
+    test.setProcessAfterHook((path, call) => {
+      if (path === "b.md" && call === 2) test.contents.set("a.md", "new external edit");
+    });
+
+    if (mode === "undo") await test.controller.undo((key) => key);
+    else await applyPreviews(test.controller, [
+      previewDocument("before-a", "after-a", "a.md"),
+      previewDocument("before-b", "after-b", "b.md"),
+    ]);
+
+    expect(test.contents.get("a.md")).toBe("new external edit");
+    expect(test.contents.get("b.md")).toBe(mode === "apply" ? "before-b" : "after-b");
+    expect(test.getStored()?.status).toBe(mode === "apply" ? "pending" : "applied");
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchRollbackIncomplete");
+  });
+
   it("stops before the first write when unloaded during pending recovery persistence", async () => {
     const test = harness({ "a.md": "before-a", "b.md": "before-b" });
     test.setPersistenceHook((_next, call) => { if (call === 1) test.controller.dispose(); });

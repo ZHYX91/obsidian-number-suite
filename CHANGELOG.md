@@ -2,6 +2,10 @@
 
 All notable changes to Number Suite are documented here.
 
+## Unreleased
+
+- Check all affected notes again before completing a batch or clearing its undo record. Keep concurrent edits and retain recovery when a rollback cannot fully complete.
+
 ## 0.10.0 - 2026-11-27
 
 - In the heading map, enable **Views → Allow drag-and-drop to change a heading’s parent**, then use **Adjust structure** to move a whole section under another heading or beside it. The setting defaults to off and same-parent reordering remains available.

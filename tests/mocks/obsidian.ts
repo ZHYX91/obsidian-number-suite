@@ -83,6 +83,9 @@ export class Component {
 }
 
 export class MarkdownView extends Component {
+  declare editor: { getValue(): string };
+  getMode(): "source" | "preview" { return "source"; }
+  getViewData(): string { return this.editor.getValue(); }
   file: TFile | null = null;
 
   async save(): Promise<void> {}
