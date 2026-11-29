@@ -500,6 +500,7 @@ export const LOCALE_VI: Readonly<Record<string, string>> = {
   "panel.conflict.value": "{name}: giá trị lưu gần nhất = {current}; thay đổi của bạn = {desired}",
   "panel.conflict.apply": "Áp dụng thay đổi của tôi cho các cài đặt xung đột",
   "panel.conflict.reload": "Bỏ thay đổi của tôi và tải lại",
+  "preview.moreFiles": "Xem thêm tệp (còn {count})",
   "preview.moreWarnings": "Xem thêm cảnh báo (còn {count})",
   "preview.warning.empty-heading": "Đã bỏ qua: tiêu đề không có nội dung. Thêm chữ để đánh số.",
   "preview.warning.missing-parent": "Đã bỏ qua theo quy tắc cấp thiếu. Hãy kiểm tra cấu trúc tiêu đề hoặc kiểu đánh số.",

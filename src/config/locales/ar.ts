@@ -500,6 +500,7 @@ export const LOCALE_AR: Readonly<Record<string, string>> = {
   "panel.conflict.value": "{name}: آخر قيمة محفوظة هي {current}؛ تعديلك هو {desired}",
   "panel.conflict.apply": "تطبيق تعديلاتي على العناصر المتعارضة",
   "panel.conflict.reload": "تجاهل تعديلاتي وإعادة تحميل القيم المحفوظة",
+  "preview.moreFiles": "عرض المزيد من الملفات (المتبقي {count})",
   "preview.moreWarnings": "عرض المزيد من التحذيرات ({count} متبقية)",
   "preview.warning.empty-heading": "تم التخطي: لا يحتوي العنوان على نص. أضف نصًا للعنوان قبل ترقيمه.",
   "preview.warning.missing-parent": "تم التخطي وفق قاعدة المستوى المفقود. تحقق من ترتيب العناوين أو نمط الترقيم.",

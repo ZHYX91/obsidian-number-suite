@@ -500,6 +500,7 @@ export const LOCALE_ZH_TW: Readonly<Record<string, string>> = {
   "panel.conflict.value": "{name}：最新儲存值為 {current}；你的修改為 {desired}",
   "panel.conflict.apply": "對沖突項應用我的修改",
   "panel.conflict.reload": "放棄我的修改並重新載入",
+  "preview.moreFiles": "繼續查看檔案（剩餘 {count} 個）",
   "preview.moreWarnings": "繼續查看警告（剩餘 {count} 條）",
   "preview.warning.empty-heading": "已跳過：標題沒有正文。添加標題文字後才能編號。",
   "preview.warning.missing-parent": "已按缺失層級規則跳過。請檢查標題層級或編號方案。",

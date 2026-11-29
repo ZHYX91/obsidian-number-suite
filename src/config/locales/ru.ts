@@ -500,6 +500,7 @@ export const LOCALE_RU: Readonly<Record<string, string>> = {
   "panel.conflict.value": "{name}: последнее сохранённое значение = {current}; ваше изменение = {desired}",
   "panel.conflict.apply": "Применить мои изменения к конфликтующим настройкам",
   "panel.conflict.reload": "Отменить мои изменения и перезагрузить",
+  "preview.moreFiles": "Показать ещё файлы (осталось {count})",
   "preview.moreWarnings": "Показать другие предупреждения (осталось {count})",
   "preview.warning.empty-heading": "Пропущено: заголовок пуст. Добавьте текст, чтобы присвоить номер.",
   "preview.warning.missing-parent": "Пропущено по правилу пропущенных уровней. Проверьте структуру заголовков или схему нумерации.",

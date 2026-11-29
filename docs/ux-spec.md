@@ -150,7 +150,7 @@ warnings. A stale preview cancels as a whole. Ambiguous or multiple prefixes, em
 missing parents, and unsupported prefixes explain why no modification occurs. Stored operations
 warn about heading-link risk.
 
-Each file has a native disclosure summary with its change and warning counts. The first file opens initially; other bodies render on expansion. Pagination belongs to each file. Loading a page retains existing rows and moves focus to the first new change or warning. A refused Apply moves focus to its explanation. Only the changed numbering substring is emphasized; unchanged heading text stays neutral and Before/After labels remain visible.
+Each file has a native disclosure summary with its change and warning counts. File summaries load 100 at a time. Showing more files focuses the first new summary. The total and Apply cover every file in the preview. The first file opens initially; other bodies render on expansion. Pagination belongs to each file. Loading a page retains existing rows and moves focus to the first new change or warning. A refused Apply moves focus to its explanation. Only the changed numbering substring is emphasized; unchanged heading text stays neutral and Before/After labels remain visible.
 
 Warning-only files appear in the preview but never enter the write or recovery set. Changes and
 warnings can be expanded until every result is visible. Normal diagnostics use localized reasons,
