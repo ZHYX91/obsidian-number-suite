@@ -4,11 +4,11 @@ Start with the [project README](../README.md) for installation and everyday use.
 
 | Topic | English | 简体中文 |
 | --- | --- | --- |
+| Advanced usage | [Read](advanced.md) | [阅读](advanced.zh-CN.md) |
 | Product requirements | [Read](product-requirements.md) | [阅读](product-requirements.zh-CN.md) |
 | User experience | [Read](ux-spec.md) | [阅读](ux-spec.zh-CN.md) |
 | Architecture | [Read](architecture.md) | [阅读](architecture.zh-CN.md) |
 | Testing strategy | [Read](testing-strategy.md) | [阅读](testing-strategy.zh-CN.md) |
-| Advanced usage | [Read](advanced.md) | [阅读](advanced.zh-CN.md) |
 
 - [Runtime acceptance](runtime-acceptance.md): repeatable checks in a disposable Vault.
 

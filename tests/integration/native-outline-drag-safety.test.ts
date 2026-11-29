@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import type { HeadingCache } from "obsidian";
+import type { HeadingCache, WorkspaceLeaf } from "obsidian";
 
 vi.mock("obsidian", async (original) => ({
   ...await original<Record<string, unknown>>(),
@@ -16,7 +16,7 @@ vi.mock("obsidian", async (original) => ({
     }
   },
 }));
-import { ItemView, MarkdownView, TFile } from "obsidian";
+import { ItemView, MarkdownView, Notice, TFile } from "obsidian";
 import { DEFAULT_SETTINGS } from "../../src/config/settings";
 import { createTranslator } from "../../src/config/i18n";
 import { NativeOutlineEnhancer } from "../../src/integration/native-outline";
@@ -42,8 +42,13 @@ function setup(configured = DEFAULT_SETTINGS) {
   });
   const editor = { getValue: () => buffer, offsetToPos: (ch: number) => ({ line: 0, ch }), transaction };
   const markdown = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, { file, editor });
+  let markdownViews: MarkdownView[] = [markdown];
+  let openFile = async () => { markdownViews = [markdown]; };
   const plugin = { app: {
-    workspace: { getLeavesOfType: (type: string) => [{ view: type === "outline" ? view : markdown }] },
+    workspace: {
+      getLeavesOfType: (type: string) => (type === "outline" ? [view] : markdownViews).map((value) => ({ view: value })),
+      getLeaf: () => ({ view: markdown, openFile: () => openFile() }) as unknown as WorkspaceLeaf,
+    },
     vault: { getAbstractFileByPath: () => registeredFile },
   } };
   const enhancer = new NativeOutlineEnhancer(plugin as never, () => configured, undefined, undefined, createTranslator("zh"));
@@ -64,7 +69,9 @@ function setup(configured = DEFAULT_SETTINGS) {
   Object.assign(view, { tree: { root: { vChildren: { _children: rows } } } });
   runtime.decorate(runtime.observed.get(view));
   const row = (line: number): HTMLElement => rows.find((value) => value.heading.position.start.line === line)!.innerEl;
-  return { enhancer, runtime, view, row, headings, transaction, editor, requestUpdate,
+  return { enhancer, runtime, view, markdown, row, headings, transaction, editor, requestUpdate,
+    setOpenFile: (next: typeof openFile) => { openFile = next; },
+    setMarkdownViews: (next: MarkdownView[]) => { markdownViews = next; },
     replaceFile: () => { registeredFile = new (TFile as unknown as new (path: string) => TFile)("Note.md"); }, setBuffer: (value: string) => { buffer = value; } };
 }
 function drag(target: HTMLElement, type: string, clientY = 1): Event {
@@ -104,6 +111,31 @@ describe("native Outline section gestures", () => {
     expect(reordered.filter((item) => item.__numberSuiteExtra === "extended").map((item) => [
       item.heading, item.position.start.line,
     ])).toEqual([["Second", 1], ["First", 3], ["Child", 6]]);
+    h.enhancer.stop();
+  });
+  it("does not write a drag plan to the editor after its pane switches to Reading view", () => {
+    const h = setup();
+    drag(h.row(1), "dragstart"); drag(h.row(6), "dragover");
+    Object.assign(h.markdown, { getMode: () => "preview", getViewData: () => source + "new reading text" });
+    drag(h.row(6), "drop");
+    expect(h.transaction).not.toHaveBeenCalled();
+    const notices = (Notice as unknown as { messages: string[] }).messages;
+    expect(notices[notices.length - 1]).toBe(createTranslator("zh")("notice.editModeRequired"));
+    h.enhancer.stop();
+  });
+  it("does not move headings if another pane acquires different text while its source editor opens", async () => {
+    const h = setup();
+    h.setMarkdownViews([]);
+    const reading = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
+      file: h.markdown.file, getMode: () => "preview", getViewData: () => source + "new text in another pane",
+    });
+    h.setOpenFile(async () => { h.setMarkdownViews([h.markdown, reading]); });
+
+    drag(h.row(1), "dragstart"); drag(h.row(6), "dragover"); drag(h.row(6), "drop");
+    await Promise.resolve();
+
+    expect(h.transaction).not.toHaveBeenCalled();
+    expect(h.editor.getValue()).toBe(source);
     h.enhancer.stop();
   });
   it("rejects a stale editor even if the Outline snapshot has not refreshed", () => {

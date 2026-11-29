@@ -11,7 +11,7 @@ import {
 
 import { applyModalDirection } from "./modal-direction";
 import { navigateToLine } from "../adapters/navigate-to-line";
-import { externalMarkdownView, isExternalMarkdownPath, readBoundMarkdownSource } from "../adapters/markdown-source-binding";
+import { displayedMarkdown, externalMarkdownView, isExternalMarkdownPath, readBoundMarkdownSource } from "../adapters/markdown-source-binding";
 import { createDisplayPlan } from "../application/display-plan";
 import { HeadingMapIdentity } from "../application/heading-map-identity";
 import { assessHeadingMove, type HeadingMovePlacement } from "../application/heading-map-reorder";
@@ -535,7 +535,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     const path = leaf.view.file?.path ?? null;
     this.setFile(leaf.view.file, false);
     this.sourceLeaf = leaf;
-    void this.refreshMap(isExternalMarkdownPath(path) ? undefined : leaf.view.editor.getValue(), path);
+    void this.refreshMap(isExternalMarkdownPath(path) ? undefined : displayedMarkdown(leaf.view), path);
   }
 
   private clearRefreshTimer(): void {

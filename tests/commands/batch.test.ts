@@ -264,23 +264,51 @@ describe("BatchController preview", () => {
   });
 
   it("counts only Markdown sources inside the selected folder after exclusions", async () => {
-    const test = harness({ "work/a.md": "# A", "work/nested/b.md": "Plain text",
+    const test = harness({ "work/a.MD": "# A", "work/nested/b.Md": "Plain text",
       "work/image.png": "image", "work/private/c.md": "# Private", "workspace/d.md": "# Different folder" }, null, ["work/private"]);
-    const nested = test.addFolder("work/nested", [test.getFile("work/nested/b.md")!]);
+    const nested = test.addFolder("work/nested", [test.getFile("work/nested/b.Md")!]);
     const excluded = test.addFolder("work/private");
     Object.defineProperty(excluded.folder, "children", { get() { throw new Error("traversed an excluded folder"); } });
-    const selected = test.addFolder("work", [nested.folder, excluded.folder, test.getFile("work/a.md")!,
+    const selected = test.addFolder("work", [nested.folder, excluded.folder, test.getFile("work/a.MD")!,
       test.getFile("work/image.png")!, test.getFile("workspace/d.md")!]);
     const read = vi.fn<(file: TFile) => void>();
     test.setReadHook(read);
     await preview(test.controller, "write", new AbortController().signal, selected);
     expect(test.getMarkdownFiles).not.toHaveBeenCalled();
     expect(modal.options?.checkedCount).toBe(2);
-    expect(read.mock.calls.map(([file]) => file.path)).toEqual(["work/a.md", "work/nested/b.md"]);
+    expect(read.mock.calls.map(([file]) => file.path)).toEqual(["work/a.MD", "work/nested/b.Md"]);
     test.addFolder("work");
     await preview(test.controller, "write", new AbortController().signal, selected);
     expect(modal.options).toBeNull();
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a folder preview after its target folder is excluded", async () => {
+    const excluded: string[] = [];
+    const test = harness({ "work/a.md": "# A" }, null, excluded);
+    const scope = test.addFolder("work", [test.getFile("work/a.md")!]);
+    await preview(test.controller, "write", new AbortController().signal, scope);
+    const shown = currentPreview();
+    expect(shown.documents.map(({ path }) => path)).toEqual(["work/a.md"]);
+    excluded.push("work");
+    expect(await shown.onConfirm(shown.documents)).toBe(false);
+    expect(test.processCalls()).toBe(0);
+    expect(test.persistedSnapshots).toEqual([]);
+    expect(test.contents.get("work/a.md")).toBe("# A");
+  });
+
+  it("rolls back earlier writes if a target becomes excluded while waiting for Vault.process", async () => {
+    const excluded: string[] = [];
+    const original = { "a.md": "# A", "work/b.md": "# B" };
+    const test = harness(original, null, excluded);
+    await preview(test.controller);
+    test.setProcessHook((path) => {
+      if (path === "work/b.md") excluded.push("work");
+    });
+    const shown = currentPreview();
+    expect(await shown.onConfirm(shown.documents)).toEqual({ message: "notice.batchChanged", stale: true });
+    expect(Object.fromEntries(test.contents)).toEqual(original);
+    expect(test.getStored()).toBeNull();
   });
 
   it("reports a stale disk revision to the open preview without applying", async () => {
@@ -583,6 +611,17 @@ describe("BatchController apply", () => {
     expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchChanged");
   });
 
+  it.each([true, false])("compares a Reading pane's displayed text during batch apply (matching: %s)", async (matching) => {
+    const test = applyHarness("before", matching ? "retired" : "before");
+    Object.assign(test.view, { getMode: () => "preview", getViewData: () => matching ? "before" : "unsaved reading text" });
+
+    await applyPreview(test.controller, previewDocument("before", "after"));
+
+    expect(test.contents.get("a.md")).toBe(matching ? "after" : "before");
+    expect(test.save).not.toHaveBeenCalled();
+    if (!matching) expect(test.getStored()).toBeNull();
+  });
+
   it("uses a matching saved buffer without dispatching an unguarded editor save", async () => {
     const test = applyHarness("before", "before");
 
@@ -817,6 +856,28 @@ describe("BatchController apply", () => {
       .toContain("notice.batchChanged");
   });
 
+  it.each(["apply", "undo"] as const)("retains recovery if an earlier file is replaced during the last %s write", async (mode) => {
+    const recovery = mode === "undo" ? await snapshot({ "a.md": "after-a", "b.md": "after-b" }) : null;
+    const test = harness(mode === "undo"
+      ? { "a.md": "after-a", "b.md": "after-b" }
+      : { "a.md": "before-a", "b.md": "before-b" }, recovery);
+    test.setProcessAfterHook((_path, call) => {
+      if (call !== 2) return;
+      test.replaceFile("a.md");
+      test.contents.set("a.md", "replacement content");
+    });
+
+    if (mode === "undo") await test.controller.undo((key) => key);
+    else await applyPreviews(test.controller, [
+      previewDocument("before-a", "after-a", "a.md"), previewDocument("before-b", "after-b", "b.md"),
+    ]);
+
+    expect(test.contents.get("a.md")).toBe("replacement content");
+    expect(test.contents.get("b.md")).toBe(mode === "undo" ? "after-b" : "before-b");
+    expect(test.getStored()?.status).toBe(mode === "undo" ? "applied" : "pending");
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchRollbackIncomplete");
+  });
+
   it("rejects a rename after preflight and never records or writes the renamed target", async () => {
     const previous = await snapshot({ "old.md": "old-after" });
     const test = harness({ "a.md": "before" }, previous);
@@ -924,6 +985,27 @@ describe("BatchController apply", () => {
 });
 
 describe("batch write boundary recovery", () => {
+  it.each(["apply", "undo"] as const)("preserves a previously written file changed while the final %s write settles", async (mode) => {
+    const recovery = await snapshot({ "a.md": "after-a", "b.md": "after-b" });
+    const test = harness(mode === "apply"
+      ? { "a.md": "before-a", "b.md": "before-b" }
+      : { "a.md": "after-a", "b.md": "after-b" }, mode === "undo" ? recovery : null);
+    test.setProcessAfterHook((path, call) => {
+      if (path === "b.md" && call === 2) test.contents.set("a.md", "new external edit");
+    });
+
+    if (mode === "undo") await test.controller.undo((key) => key);
+    else await applyPreviews(test.controller, [
+      previewDocument("before-a", "after-a", "a.md"),
+      previewDocument("before-b", "after-b", "b.md"),
+    ]);
+
+    expect(test.contents.get("a.md")).toBe("new external edit");
+    expect(test.contents.get("b.md")).toBe(mode === "apply" ? "before-b" : "after-b");
+    expect(test.getStored()?.status).toBe(mode === "apply" ? "pending" : "applied");
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchRollbackIncomplete");
+  });
+
   it("stops before the first write when unloaded during pending recovery persistence", async () => {
     const test = harness({ "a.md": "before-a", "b.md": "before-b" });
     test.setPersistenceHook((_next, call) => { if (call === 1) test.controller.dispose(); });

@@ -24,11 +24,11 @@ Mở một ghi chú Markdown, rồi chạy lệnh **Mở điều khiển của g
 
 1. Trong **Cài đặt → Number Suite → Đánh số tiêu đề**, bật **“Hiện số ảo”**.
 2. Mở Live Preview hoặc chế độ đọc. Số xuất hiện cạnh tiêu đề nhưng nội dung tệp không thay đổi.
-3. Để lưu số vào Markdown, mở **Ghi chú hiện tại → Sửa nội dung**, chọn ghi số hoặc đánh số lại, xem trước rồi xác nhận.
+3. Để lưu số vào Markdown, hãy mở ghi chú ở chế độ chỉnh sửa. Trong thanh bên, chọn **Sửa nội dung**, sau đó chọn **Ghi số vào ghi chú hiện tại**. Kiểm tra bản xem trước rồi áp dụng.
 
 Tùy chọn riêng của ghi chú được lưu vào Properties; bản thân việc hiển thị không viết lại tiêu đề. Bản xem trước thu gọn theo tệp và hiện số thay đổi, cảnh báo. Mở từng tệp rồi tải thêm để xem hết kết quả. Tắt plugin sẽ dừng các lần ghi mới của xử lý hàng loạt hoặc hoàn tác; lần ghi đã gửi vẫn có thể hoàn tất. Nếu không thể khôi phục an toàn, hãy giữ `recovery.json` trong thư mục plugin và kiểm tra các ghi chú trước.
 
-Ghi chú hiện tại hiển thị gọn tên tệp, trạng thái tự động và ba lựa chọn chính; trạng thái đang lưu và lỗi vẫn hiện rõ. Thao tác với một ghi chú chuyển sang trang xem trước trong thanh bên với đích cố định và Quay lại/Hủy/Áp dụng. Chuyển ghi chú không đổi đích; khi nguồn đổi phải tạo lại bản xem trước. Xử lý hàng loạt vẫn dùng hộp thoại rộng. Chế độ cấu trúc hiện tên chế độ, nút di chuyển, đích được tô sáng và đường chèn trước/sau, kèm lý do ngắn khi đích không hợp lệ hoặc nguồn không sẵn có.
+Dùng lệnh **Mở sơ đồ tư duy tiêu đề** để xem cấu trúc ghi chú và bật **Điều chỉnh cấu trúc** để sắp xếp các phần. Để chuyển cả phần xuống dưới một tiêu đề khác, hãy bật **Hiển thị và giao diện → Cho phép kéo để đổi tiêu đề cha** (mặc định tắt). Thả phần đó vào giữa tiêu đề đích hoặc chọn vị trí bằng **Di chuyển mục**. Thao tác này sửa Markdown và có thể hoàn tác.
 
 <!-- section: captions -->
 ## Chú thích và tham chiếu
@@ -45,24 +45,19 @@ Figure: Architecture
 
 Khi di chuyển chú thích hoặc sửa chữ hoa, chữ thường của từ khóa, ID khối có sẵn trên cùng dòng hay các dòng sau vẫn đi cùng chú thích. Tham chiếu khối hiện có vẫn trỏ đến chú thích đó.
 
+Số trên liên kết thông thường đến tiêu đề trong cùng ghi chú (ví dụ `[[#Plan]]`) mặc định bị tắt và có thể bật riêng. Lệnh “Sao chép tham chiếu chéo” dùng lại ID khối đã có. Nếu cần ID mới, bạn có thể xem trước thay đổi trước khi ghi. Chú thích `[^footnote:id]` được đánh số chung với `[^id]`.
+
 <!-- section: numbering -->
 ## Kiểu đánh số và bảo vệ tệp
 
 Có kiểu phân cấp thông thường, ví dụ cho văn bản hành chính và pháp lý Trung Quốc, cùng các kiểu chữ số Trung Quốc phồn thể, Nhật, Hàn và Ả Rập–Ấn Độ. Đổi ngôn ngữ giao diện không tự động đổi kiểu. Chọn kiểu cũng không ghi vào Markdown. Các lệnh ghi, xóa, đánh số lại, tạo chú thích hoặc thêm ID tham chiếu có thể sửa tệp. Hãy xem trước và sao lưu vì liên kết đến tiêu đề có thể bị ảnh hưởng. Tiêu đề cấp 7–9 dùng cú pháp mở rộng.
 
+Khi ghi số, bạn có thể thêm dấu U+2060 vô hình. Tùy chọn thử nghiệm này mặc định bị tắt. Khi dọn dẹp, bạn có thể chỉ xóa dấu và giữ lại số hiển thị. “Khôi phục tất cả” xóa thiết lập Number Suite riêng của ghi chú này để ghi chú dùng lại thiết lập chung. Các thuộc tính khác vẫn được giữ nguyên.
+
 <!-- section: settings -->
 ## Tìm phần cài đặt
 
 Tùy chọn xử lý hàng loạt nằm trong **Ghi số và dọn dẹp**, liên kết trong **Liên kết và tham chiếu** và cách hiển thị số trong **Hiển thị và giao diện**.
-
-
-Cài đặt có bảy thẻ. Chung mặc định bật cải tiến dàn ý gốc. Tắt vẫn giữ tùy chọn và không tự bật tiện ích lõi. Menu hiển thị dàn ý lưu bốn lựa chọn dùng chung: số, cấp khi không có số, H7–H9 và chú thích; chỉ ảnh hưởng dàn ý. Số do tiện ích tính có nền màu, còn số đã ghi trong tiêu đề có viền khi được hiển thị. Có thể thấy cả hai cùng lúc. Khi không có số, bạn có thể hiện cấp tiêu đề (Hn). Ghi chú hiện tại kế thừa hoặc ghi đè riêng số ảo, hiển thị số đã ghi và kiểu, kèm trạng thái tự động. Quy tắc bắt đầu và bỏ qua được thu gọn, thêm theo nhu cầu. Tắt vẫn giữ lựa chọn; ghi và dọn dẹp vẫn cần xem trước. Nút lá của sơ đồ không hiện 0. Bố cục và độ sâu ở menu phụ; nút di chuyển và điểm thả chỉ hiện trong chế độ chỉnh cấu trúc.
-
-Dàn ý gốc và Ghi chú hiện tại mở sơ đồ cho tệp của chính khung đó. Chỉnh cấu trúc chỉ di chuyển toàn bộ phần cùng cấp và cùng cha bằng kéo hoặc nút lên/xuống, từ chối nguồn đã đổi và hỗ trợ Hoàn tác/Làm lại. Nhấp một lần để đi theo tham chiếu tường minh; F2 hoặc thao tác sửa nguồn trên di động để chỉnh. Đánh số liên kết Wiki tiêu đề trong cùng tệp mặc định tắt; có thể bật trong xem trước và chế độ đọc, kể cả liên kết kèm tên tệp, giữ bí danh và thao tác gốc.
-
-Với kiểu đánh số từ H2 và số bắt đầu là 4, `heading.skip-first.h2=1` bỏ qua mục H2 đầu tiên không trống trong toàn bộ ghi chú. `heading.skip-per-parent.h2=1` bỏ qua mục H2 đầu tiên dưới mỗi H1. Nếu cả hai quy tắc cùng chọn một mục, mục đó cùng mọi tiêu đề con chỉ bị bỏ qua một lần. H2 kế tiếp dưới H1 đầu tiên mang số `4` và H3 đầu tiên bên dưới mang số `4.1`. Với H1, chỉ có quy tắc cho toàn bộ ghi chú. **Xóa quy tắc** sẽ xóa mọi thiết lập của cấp đó.
-
-Mỗi quy tắc đếm tiêu đề theo thứ tự gốc, kể cả trong các mục đã bỏ qua. Khi thiếu cấp cha trực tiếp, tiêu đề cấp trên gần nhất được dùng làm cha. Nếu không có, nhóm bắt đầu từ gốc của ghi chú.
 
 <!-- section: limitations -->
 ## Phạm vi và giới hạn

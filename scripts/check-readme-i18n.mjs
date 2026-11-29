@@ -5,11 +5,11 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 const englishPath = "README.md";
 const chinesePath = "docs/i18n/README.zh-CN.md";
 const sections = [
-  "screenshots",
-  "features",
   "requirements-and-compatibility",
   "installation",
   "usage",
+  "screenshots",
+  "features",
   "settings",
   "limitations",
   "privacy-and-security",
@@ -111,6 +111,9 @@ for (const {path} of editions) {
   assert.match(content, /^# Number Suite\n/u, `${path} must begin with its title`);
   assert.equal(content.split("\n")[2], editionLinks(path), `${path} must link to every README language`);
   assert.match(content, /^## /mu, `${path} must contain usable instructions`);
+  for (const token of ["[^footnote:id]", "[^endnote:id]", "U+2060"]) {
+    assert.ok(content.includes(token), `${path}: missing footnote or cleanup guidance: ${token}`);
+  }
   await validateReadmeTargets(path, content);
 }
 for (const { path } of editions.slice(2)) {
@@ -121,9 +124,13 @@ for (const { path } of editions.slice(2)) {
   const messages = new Map([...catalog.matchAll(/^ {2}"([^"]+)":\s*("(?:\\.|[^"\\])*"),?$/gmu)]
     .map(([, key, value]) => [key, JSON.parse(value)]));
   const quickStart = source.split("<!-- section: quick-start -->")[1]?.split("<!-- section: captions -->")[0] ?? "";
-  for (const key of ["settings.showVirtual", "sidebar.tab.edit"]) {
+  for (const key of ["settings.showVirtual", "sidebar.tab.edit", "command.write.current", "command.headingMap.open", "settings.allowHeadingLevelDragReparenting", "headingMap.rearrange.chooseParent"]) {
     const label = messages.get(key);
     assert.ok(label && quickStart.includes(label), `${path}: quick start must use the localized control for ${key}`);
+  }
+  for (const key of ["reference.menu.copy", "panel.reset.button"]) {
+    const label = messages.get(key);
+    assert.ok(label && source.includes(label), `${path}: missing localized action for ${key}`);
   }
   const settings = source.split("<!-- section: settings -->")[1]?.split("<!-- section: limitations -->")[0] ?? "";
   for (const key of ["settings.tab.cleanup", "settings.tab.references", "settings.tab.views"]) {
@@ -153,6 +160,8 @@ for (const file of ["docs/advanced.md", "docs/advanced.zh-CN.md"]) {
 }
 assert.ok(english.includes("blob/main/docs/advanced.md"),
   "Root README must direct advanced users to the full reference");
+assert.ok(chinese.includes("[DocWen Assistant](https://github.com/ZHYX91/obsidian-docwen-assistant/blob/main/docs/i18n/README.zh-CN.md)"),
+  "Chinese Word export instructions must link to the Chinese DocWen Assistant guide");
 assert.ok(chinese.includes("](../advanced.zh-CN.md)"),
   "Chinese README must link to its advanced reference");
 

@@ -24,11 +24,11 @@ Abra uma nota Markdown e execute **Abrir controles da nota atual** na paleta de 
 
 1. Em **Configurações → Number Suite → Numeração de títulos**, ative **“Mostrar números virtuais”**.
 2. Abra a pré-visualização ao vivo ou o modo de leitura. Os números aparecem ao lado dos títulos, mas o arquivo não muda.
-3. Para salvar os números no Markdown, abra **Nota atual → Editar o texto**. Escolha gravar ou renumerar, confira a prévia e confirme.
+3. Para salvar os números no Markdown, abra a nota no modo de edição. Na barra lateral, selecione “**Editar o texto**” e depois “**Gravar números na nota atual**”. Confira a prévia antes de aplicar.
 
 As opções de cada nota são salvas em Properties; a exibição em si não reescreve títulos. A prévia agrupa alterações e avisos por arquivo e mostra suas quantidades. Expanda um arquivo e carregue mais resultados para conferir tudo. Desativar o plugin interrompe novas gravações de lotes ou de Desfazer; uma gravação já iniciada ainda pode terminar. Se não for possível reverter com segurança, mantenha `recovery.json` na pasta do plugin e confira as notas primeiro.
 
-A nota atual mostra de forma compacta o nome, o estado automático e três opções principais; o salvamento em andamento e os erros continuam visíveis. Ações em uma única nota abrem uma página de prévia na barra lateral, com destino fixo e Voltar/Cancelar/Aplicar. Trocar de nota não muda o destino; mudanças no texto exigem uma nova prévia. Lotes mantêm uma janela ampla. O modo de estrutura mostra seu nome, botões de movimento, destino destacado e linhas de inserção antes/depois, com motivos breves para destinos inválidos ou fontes indisponíveis.
+Use **Abrir mapa mental dos títulos** para navegar pela nota e **Ajustar estrutura** para reordenar seções. Para mover uma seção inteira para baixo de outro título, ative **Exibição e aparência → Permitir mudar o título pai ao arrastar** (desativado por padrão). Solte a seção no centro do título de destino ou escolha o destino em **Mover seção**. A alteração no Markdown pode ser desfeita.
 
 <!-- section: captions -->
 ## Legendas e referências
@@ -45,22 +45,19 @@ Figure: Architecture
 
 Ao mover uma legenda ou corrigir as letras maiúsculas da palavra-chave, os IDs de bloco na mesma linha ou nas linhas seguintes permanecem com a legenda. As referências de bloco continuam apontando para ela.
 
+A numeração dos links comuns para títulos da mesma nota (como `[[#Plan]]`) é ativada separadamente e vem desativada. “Copiar referência cruzada” reutiliza o ID de bloco existente. Se for preciso criar um ID, confira a prévia antes da gravação. `[^footnote:id]` segue a mesma numeração de rodapé que `[^id]`.
+
 <!-- section: numbering -->
 ## Estilos e cuidado com os arquivos
 
 Há estilos hierárquicos, exemplos para documentos oficiais e jurídicos chineses e formatos de chinês tradicional, japonês, coreano e algarismos arábico-índicos. Mudar o idioma não troca automaticamente o estilo. Escolher um estilo não grava nada no Markdown. Escrever, remover e renumerar títulos, criar legendas e acrescentar IDs de referência podem modificar arquivos. Confira a prévia e faça backup: links para títulos podem deixar de funcionar. Os níveis 7 a 9 são uma extensão.
 
+Ao gravar os números, você pode incluir marcas invisíveis U+2060. Essa opção experimental vem desativada. A limpeza permite remover apenas as marcas e manter os números visíveis. “Restaurar tudo” remove as configurações do Number Suite específicas desta nota, que volta a usar as configurações globais. As outras propriedades são preservadas.
+
 <!-- section: settings -->
 ## Onde ajustar as opções
 
 Os ajustes de operações em lote ficam em **Gravar e limpar**, os de links em **Links e referências** e a aparência dos números em **Exibição e aparência**.
-
-
-As configurações têm sete abas. Geral ativa por padrão o aprimoramento da estrutura nativa. Desativar preserva preferências e nunca ativa o plugin principal. O menu de exibição da estrutura salva quatro opções compartilhadas: números, níveis sem número, H7–H9 e legendas; elas afetam somente a estrutura. O número calculado aparece com fundo preenchido e o número gravado visível, com contorno. Os dois podem aparecer juntos. Se não houver número, você pode mostrar o nível (Hn). Nota atual herda ou substitui separadamente números virtuais, visibilidade dos números gravados e estilo, com estado automático. Regras de início e salto ficam recolhidas e são adicionadas conforme necessário. Desativar mantém as escolhas; gravação e limpeza ainda exigem prévia. Folhas do mapa não exibem 0. Layout e profundidade ficam no menu secundário; botões de movimento e destinos só aparecem no modo de ajuste da estrutura.
-
-Em um esquema que começa em H2 com o número inicial 4, `heading.skip-first.h2=1` ignora a primeira seção H2 não vazia da nota. `heading.skip-per-parent.h2=1` ignora a primeira sob cada H1. Se as duas regras coincidirem, a seção é ignorada uma única vez com todos os seus subtítulos. O H2 seguinte sob o primeiro H1 recebe `4` e seu primeiro H3 recebe `4.1`. Para H1, a contagem abrange apenas a nota inteira. **Remover regra** apaga todas as configurações desse nível.
-
-Cada regra conta os títulos na ordem original, inclusive dentro de seções ignoradas. Quando falta o nível imediatamente superior, o título superior mais próximo serve de pai. Na ausência dele, o grupo começa na raiz da nota.
 
 <!-- section: limitations -->
 ## Escopo e limitações

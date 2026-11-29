@@ -11,6 +11,21 @@ function view(file: TFile, source: string): MarkdownView {
 }
 
 describe("Markdown source binding", () => {
+  it.each(["preferred", "active", "only"])("reads the displayed Markdown of the %s Reading pane", async (binding) => {
+    const file = new (TFile as unknown as new (path: string) => TFile)("Note.md");
+    const reading = Object.assign(view(file, "# Hidden editor"), {
+      getMode: () => "preview", getViewData: () => "# Displayed",
+    });
+    const leaf = { view: reading } as unknown as WorkspaceLeaf;
+    Object.assign(reading, { leaf });
+    const app = { workspace: {
+      iterateAllLeaves: (visit: (item: WorkspaceLeaf) => void) => visit(leaf),
+      getActiveViewOfType: () => binding === "active" ? reading : null,
+    } } as unknown as App;
+    await expect(readBoundMarkdownSource(app, file, binding === "preferred" ? leaf : null))
+      .resolves.toEqual({ leaf, source: "# Displayed" });
+  });
+
   it("keeps an existing preferred same-file pane ahead of another active pane", async () => {
     const FileConstructor = TFile as unknown as new (path: string) => TFile;
     const file = new FileConstructor("Same.md");

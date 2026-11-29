@@ -5,7 +5,7 @@ source_language: zh-CN
 translation_of: architecture.zh-CN.md
 translation_status: synced
 status: stable
-last_synced: 2026-11-17
+last_synced: 2026-11-29
 ---
 
 # Number Suite — Architecture
@@ -142,7 +142,7 @@ General provides a default-on Enhance native Outline switch. Turning it off remo
 
 H7–H9 dragging moves a complete section, including prose, captions and descendant headings, only among same-parent, same-level headings. An insertion marker identifies the destination. Changed source is rejected; one bounded editor transaction supports native Undo/Redo. Captions cannot move independently, and H1–H6 native operations stay available.
 
-The native Outline toolbar and Current note header open the heading map for their own source file, retaining that binding across focus changes. The command follows the active note. The map browses without writing until Adjust structure is explicitly enabled. That mode supports same-parent, same-level whole-section dragging and Move section up/down buttons. Invalid destinations do not write and show a concise local reason; canceled and unchanged moves stay quiet. Adjust structure has a visible mode label, always-visible move controls, highlighted targets and before/after insertion lines. A matching Markdown editor and unchanged snapshot are required. Reordering never changes heading levels, rewrites numbers or retargets links. Desktop and Android touch dragging require real-host evidence independently of button access.
+The native Outline toolbar and Current note header open a map bound to their own source note. The command follows the active note. Adjust structure moves whole sections through a matching editor and an unchanged source snapshot. A move within a parent preserves heading levels. Reparenting requires the separate, default-off preference; it shifts heading levels as a group, preserves the subtree, and supports native Undo/Redo. The operation retains stored numbers and link text.
 
 `NumberSuiteHeadingMapView` is a separate main-workspace `ItemView` opened from native Outline or Current note
 or command palette. It uses the same bound-pane source preference and exact source-line navigation,
@@ -277,3 +277,5 @@ do not replace isolated-vault host acceptance. Publication requires separate aut
 - New settings need sanitization, cloning, persistence, and a UI contract.
 - Interoperability schema changes require a version bump and host-neutral plain-data results.
 - Changes to Chinese architecture, product, or UX sources synchronize English and pass docs checks.
+
+Heading Map, the native Outline, caption tooltips, and batch preflight read the displayed Markdown in Reading view. A native Outline move requires an editing pane whose current text still matches the plan; a hidden editor cannot own the transaction.
