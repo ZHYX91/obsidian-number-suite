@@ -206,7 +206,7 @@ export const LOCALE_ES: Readonly<Record<string, string>> = {
   "settings.headings.guide.conceal": "«Ocultar números guardados» solo oculta prefijos reconocidos con certeza; no los borra.",
   "settings.headings.guide.together": "Al activar ambas opciones, se oculta un número guardado y se muestra el número del estilo elegido. Markdown no cambia.",
   "settings.headings.guide.views": "En «Vista y lotes» puedes elegir dónde aparecen los números. El modo Fuente muestra el Markdown original de forma predeterminada.",
-  "settings.headings.guide.write": "¿Quieres guardar números dentro de Markdown? Usa una operación de archivo con vista previa en «Escritura y limpieza».",
+  "settings.headings.guide.write": "Para guardar los números en Markdown, abre la nota en modo de edición. En la barra lateral, selecciona «{tab}» y luego «{action}». Revisa la vista previa antes de aplicar los cambios.",
   "settings.captions": "Numeración de leyendas",
   "settings.captions.enable": "Mostrar números virtuales en las leyendas",
   "settings.captions.enable.desc": "Muestra un número en cada rótulo reconocido.",

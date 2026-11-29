@@ -206,7 +206,7 @@ export const LOCALE_JA: Readonly<Record<string, string>> = {
   "settings.headings.guide.conceal": "「書き込み済み番号を隠す」は、確実に認識できる番号だけを隠し、削除しません。",
   "settings.headings.guide.together": "両方オンにすると、既存の番号を画面で隠し、選んだ方式の番号を代わりに表示します。Markdown は変わりません。",
   "settings.headings.guide.views": "どの表示モードに番号を出すかは「表示と一括処理」で設定します。ソースモードは既定で元の Markdown を表示します。",
-  "settings.headings.guide.write": "番号を Markdown に書き込みたい場合は「書き込みと整理」でプレビュー付きのファイル操作を実行してください。",
+  "settings.headings.guide.write": "番号を Markdown に保存するには、ノートを編集モードで開きます。サイドバーの「{tab}」で「{action}」を選び、プレビューを確認してから適用します。",
   "settings.captions": "キャプション番号",
   "settings.captions.enable": "キャプションの仮想番号を表示",
   "settings.captions.enable.desc": "認識されたキャプションに番号を表示します。",

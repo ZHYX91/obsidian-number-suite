@@ -206,7 +206,7 @@ export const LOCALE_VI: Readonly<Record<string, string>> = {
   "settings.headings.guide.conceal": "“Ẩn số đã ghi” chỉ ẩn các số nhận diện chắc chắn, không xóa chúng.",
   "settings.headings.guide.together": "Bật cả hai để ẩn số cũ và hiển thị số theo kiểu đã chọn. Markdown không thay đổi.",
   "settings.headings.guide.views": "Trong “Hiển thị và xử lý hàng loạt”, hãy chọn các chế độ hiển thị số. Chế độ nguồn mặc định hiển thị Markdown gốc.",
-  "settings.headings.guide.write": "Muốn ghi số vào Markdown? Hãy dùng thao tác có bản xem trước trong “Ghi và dọn dẹp”.",
+  "settings.headings.guide.write": "Để lưu số vào Markdown, hãy mở ghi chú ở chế độ chỉnh sửa. Trong thanh bên, chọn {tab}, sau đó chọn {action}. Kiểm tra bản xem trước rồi áp dụng.",
   "settings.captions": "Đánh số chú thích",
   "settings.captions.enable": "Hiển thị số ảo của chú thích",
   "settings.captions.enable.desc": "Hiển thị số cho mỗi chú thích được nhận dạng.",

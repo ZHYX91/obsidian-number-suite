@@ -206,7 +206,7 @@ export const LOCALE_AR: Readonly<Record<string, string>> = {
   "settings.headings.guide.conceal": "خيار «إخفاء الأرقام المكتوبة» يخفي فقط بادئة معروفة بدرجة كافية؛ لا يحذفها.",
   "settings.headings.guide.together": "يمكن تشغيل الخيارين معًا لاستبدال الرقم المكتوب بالرقم المحسوب في العرض فقط دون تعديل الملف.",
   "settings.headings.guide.views": "تحدد صفحة «العرض والمعالجة الجماعية» ما يظهر في المعاينة المباشرة ووضع القراءة ووضع المصدر. الزخارف في وضع المصدر معطّلة افتراضيًا حتى يظل النص الحقيقي ظاهرًا.",
-  "settings.headings.guide.write": "إذا احتجت الأرقام داخل ملف Markdown نفسه، استخدم عملية «كتابة الأرقام» مع المعاينة.",
+  "settings.headings.guide.write": "لحفظ الأرقام في Markdown، افتح الملاحظة في وضع التحرير. اختر «{tab}» في الشريط الجانبي ثم «{action}». راجع المعاينة قبل تطبيق التغييرات.",
   "settings.captions": "ترقيم التسميات التوضيحية",
   "settings.captions.enable": "إظهار أرقام التسميات افتراضيًا",
   "settings.captions.enable.desc": "إظهار رقم لكل تسمية توضيحية يتعرّف عليها المكوّن.",

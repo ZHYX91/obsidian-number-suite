@@ -206,7 +206,7 @@ export const LOCALE_ZH_TW: Readonly<Record<string, string>> = {
   "settings.headings.guide.conceal": "「隱藏已寫入序號」只隱藏能可靠識別的前綴，不會刪除它。",
   "settings.headings.guide.together": "同時開啟兩項功能，畫面就會隱藏原有編號，改為顯示目前方案算出的編號；Markdown 不變。",
   "settings.headings.guide.views": "在「顯示與批次處理」中選擇哪些檢視要顯示編號。原始碼模式預設呈現原始 Markdown，不額外加上編號。",
-  "settings.headings.guide.write": "需要把序號真正寫入 Markdown？請到「寫入與清理」執行帶預覽的檔案操作。",
+  "settings.headings.guide.write": "要將編號寫入 Markdown，請在編輯模式開啟筆記，在側欄的「{tab}」選擇「{action}」，檢查預覽後再套用。",
   "settings.captions": "題註編號",
   "settings.captions.enable": "顯示虛擬題註編號",
   "settings.captions.enable.desc": "為辨識出的題註顯示編號。",

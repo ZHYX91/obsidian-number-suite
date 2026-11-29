@@ -95,7 +95,10 @@ export function renderHeadingDisplayGuide(container: HTMLElement, t: Translate):
     "settings.headings.guide.together",
     "settings.headings.guide.views",
   ]);
-  body.createEl("p", { text: t("settings.headings.guide.write") });
+  body.createEl("p", { text: t("settings.headings.guide.write", {
+    tab: t("sidebar.tab.edit"),
+    action: t("command.write.current"),
+  }) });
 }
 
 export function renderCaptionNumberingGuide(container: HTMLElement, t: Translate): void {

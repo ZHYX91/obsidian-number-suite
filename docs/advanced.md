@@ -147,7 +147,7 @@ General provides a default-on Enhance native Outline switch. Turning it off remo
 
 H7–H9 dragging moves a complete section, including prose, captions and descendant headings, only among same-parent, same-level siblings. An insertion marker identifies the destination. Changed source is rejected; one bounded editor transaction supports native Undo/Redo. Captions cannot move independently, and H1–H6 native operations stay available.
 
-The native Outline toolbar and Current note header open the heading map for their own source file, retaining that binding across focus changes. The command follows the active note. The map browses without writing until Adjust structure is explicitly enabled. That mode supports same-parent, same-level whole-section dragging and Move section up/down buttons. **Views → Allow drag-and-drop to change a heading’s parent** is off by default. With it enabled, drag to the center of a heading to place the section under it, or to an edge to insert beside it. The drop marker previews the destination. With a heading selected, **Move section** lets keyboard and touch users choose a destination heading and preview the available positions before applying. The moved subtree keeps its internal hierarchy and its heading levels shift where needed. Invalid destinations do nothing. A matching Markdown editor and unchanged snapshot are required. The move preserves stored numbers and link text.
+The native Outline toolbar and Current note header open the heading map for their own source file, retaining that binding across focus changes. The command follows the active note. The map browses without writing until Adjust structure is explicitly enabled. That mode supports same-parent, same-level whole-section dragging and Move section up/down buttons. **Display & appearance → Allow drag-and-drop to change a heading’s parent** is off by default. With it enabled, drag to the center of a heading to place the section under it, or to an edge to insert beside it. The drop marker previews the destination. With a heading selected, **Move section** lets keyboard and touch users choose a destination heading and preview the available positions before applying. The moved subtree keeps its internal hierarchy and its heading levels shift where needed. Invalid destinations do nothing. A matching Markdown editor and unchanged snapshot are required. The move preserves stored numbers and link text.
 
 
 ### Source numbers and native Wiki headings — presentation rules
@@ -170,3 +170,47 @@ The Chinese official scheme writes its first four levels as `一、总体要求`
 In a custom template, trailing spaces specify the exact separator to write. During recognition, a template ending in a space requires at least one horizontal space or tab, including a full-width space. A custom template consisting of `{1.chinese_lower}、` followed by a space recognizes `一、 标题` and leaves `一、二、三` alone. Another enabled scheme or the optional handwritten rules can still recognize that prefix. Bare numeric formats keep a separator. A compact dot before a digit also needs one to avoid forming a decimal: for the title `2项措施`, the official scheme writes `1. 2项措施`.
 
 With the official scheme enabled and a virtual number of `1`, showing both numbers displays a filled `1` and the original `一、标题`. Hiding stored numbers leaves the filled `1` and `标题`. Turning off virtual numbers leaves just the visible source text in each case. An unaliased native Wiki link follows the target’s concealment while keeping its original destination.
+
+## Custom numbering templates
+
+In the template editor, `arabic` still means the familiar Western digits `1, 2, 3`; use `arabic_indic` for `١، ٢، ٣`. Traditional Chinese has separate `chinese_traditional_lower` and `chinese_traditional_upper` formats. All styles can be previewed before use.
+
+Templates use `{heading-level.number-format}` placeholders, such as `{1.arabic}` or
+`{2.chinese_lower}`. Supported formats are Arabic, full-width Arabic, lower/upper Chinese, circled,
+upper/lower Latin letters, and upper/lower Roman numerals.
+
+An empty Hn template does not output a number, but that heading remains structural: it increments
+its counter, resets deeper counters, and can be referenced by descendant templates. A non-empty Hn
+template must include an Hn placeholder and must not reference a deeper heading level. Each heading level uses its own template. Templates must be single-line, must not
+start with whitespace, and must not contain HTML comments or U+2060 source markers. A bare letter or
+Roman-numeral counter is rejected unless the template adds an explicit delimiter, such as
+`{1.letter_lower}.`.
+
+Custom schemes may exclude exact logical heading titles. A whole-subtree exclusion skips the
+heading and all descendants; a heading-only exclusion leaves descendants to the selected
+skipped-level strategy. Exclusions do not use fuzzy matching or regular expressions.
+
+## Per-note numbering rules
+
+```yaml
+---
+number-suite:
+  - heading.virtual=true
+  - heading.hide-stored=true
+  - heading.scheme=hierarchical-h2
+  - heading.first-number.h2=4
+  - heading.skip-first.h2=1
+  - heading.skip-per-parent.h2=1
+---
+```
+
+In this example, `heading.skip-first.h2=1` picks the first non-empty H2 in the note. `heading.skip-per-parent.h2=1` picks the first non-empty H2 under each H1. When they pick the same section, it is skipped once with all its subheadings. The next H2 under the first H1 is `4` and its first H3 is `4.1`.
+
+H1 has only the note-wide count. For H2–H9, the nearest preceding heading of a higher level is the parent, or the note itself if none exists. Each parent starts its own count. Both rules count headings in source order, including headings inside sections already skipped. Skipped headings receive no number and do not advance numbering.
+Use `number-suite: [disabled=true]` to opt the note out of display and file operations. Cleanup
+scope is deliberately not note metadata; choose it in each cleanup or renumber preview.
+
+Legacy Number Suite Properties remain readable. An explicit change in Current note migrates that
+note to the canonical list and removes only the old Number Suite fields. Equivalent old/new values
+are accepted; conflicts, duplicate directives, unknown directives, invalid values, and unavailable
+schemes fail closed.
