@@ -37,6 +37,7 @@ export function createSettingsTabs(
     button.tabIndex = active ? 0 : -1;
     const click = (): void => select(definition.id);
     const keydown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       let target = index;
       const inlineDirection = isRightToLeft(button) ? -1 : 1;
       if (event.key === "ArrowRight") {
