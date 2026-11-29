@@ -203,6 +203,7 @@ export class BatchController {
         remainingSources.delete(item.path);
       }
       this.assertActive();
+      if (!this.bindingsAreCurrent(verified)) throw new BatchChangedError();
       await this.persistence.setLastBatch(null);
       this.notify(translate("notice.undoDone", { count: restored.length }));
     } catch (error) {
@@ -596,6 +597,7 @@ export class BatchController {
         files: pendingSnapshot.files.map((item) => ({ ...item })),
       };
       this.assertActive();
+      if (!this.bindingsAreCurrent(files)) throw new BatchChangedError();
       await this.persistence.setLastBatch(appliedSnapshot);
       this.notify(translate("notice.batchApplied", { count: modified.length }));
     } catch (error) {

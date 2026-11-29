@@ -845,6 +845,28 @@ describe("BatchController apply", () => {
       .toContain("notice.batchChanged");
   });
 
+  it.each(["apply", "undo"] as const)("retains recovery if an earlier file is replaced during the last %s write", async (mode) => {
+    const recovery = mode === "undo" ? await snapshot({ "a.md": "after-a", "b.md": "after-b" }) : null;
+    const test = harness(mode === "undo"
+      ? { "a.md": "after-a", "b.md": "after-b" }
+      : { "a.md": "before-a", "b.md": "before-b" }, recovery);
+    test.setProcessAfterHook((_path, call) => {
+      if (call !== 2) return;
+      test.replaceFile("a.md");
+      test.contents.set("a.md", "replacement content");
+    });
+
+    if (mode === "undo") await test.controller.undo((key) => key);
+    else await applyPreviews(test.controller, [
+      previewDocument("before-a", "after-a", "a.md"), previewDocument("before-b", "after-b", "b.md"),
+    ]);
+
+    expect(test.contents.get("a.md")).toBe("replacement content");
+    expect(test.contents.get("b.md")).toBe(mode === "undo" ? "after-b" : "before-b");
+    expect(test.getStored()?.status).toBe(mode === "undo" ? "applied" : "pending");
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchRollbackIncomplete");
+  });
+
   it("rejects a rename after preflight and never records or writes the renamed target", async () => {
     const previous = await snapshot({ "old.md": "old-after" });
     const test = harness({ "a.md": "before" }, previous);
