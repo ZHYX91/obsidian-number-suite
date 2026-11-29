@@ -1,4 +1,4 @@
-import { externalMarkdownView, isExternalMarkdownPath } from "../adapters/markdown-source-binding";
+import { displayedMarkdown, externalMarkdownView, isExternalMarkdownPath } from "../adapters/markdown-source-binding";
 import { navigateToLine } from "../adapters/navigate-to-line";
 import { nativeHeadingsInSource, rebaseNativeHeadings, updateOutlineStructure, syntheticRowIsCurrent, type OutlineStructure } from "./native-outline-source";
 import type { HeadingNumberPillKind } from "../application/display-plan";
@@ -186,10 +186,10 @@ export class NativeOutlineEnhancer {
       this.receiveSource(path, editor.getValue());
     }));
     this.plugin.registerEvent(app.vault.on("modify", (file) => {
-      if (file instanceof TFile && file.extension === "md") void this.loadSource(file.path);
+      if (file instanceof TFile && file.extension.toLowerCase() === "md") void this.loadSource(file.path);
     }));
     this.plugin.registerEvent(app.metadataCache.on("changed", (file) => {
-      if (file.extension === "md") void this.loadSource(file.path, true);
+      if (file.extension.toLowerCase() === "md") void this.loadSource(file.path, true);
     }));
     this.plugin.registerEvent(app.vault.on("delete", (file) => {
       this.forgetSource(file.path);
@@ -478,20 +478,32 @@ export class NativeOutlineEnhancer {
       || this.sources.get(drag.path) !== drag.source) return;
     const file = this.plugin.app.vault.getAbstractFileByPath(drag.path);
     if (!(file instanceof TFile) || file !== drag.file) return;
-    let editors = this.plugin.app.workspace.getLeavesOfType("markdown")
+    const matchingViews = () => this.plugin.app.workspace.getLeavesOfType("markdown")
       .map((leaf) => leaf.view)
-      .filter((view): view is MarkdownView => view instanceof MarkdownView && view.file === file);
+      .filter((view): view is MarkdownView => view instanceof MarkdownView && view.file?.path === drag.path);
+    let editors = matchingViews();
     // Never fall back to the unrelated active editor or Vault.modify: editor
     // history owns the complete section move and its single undo/redo step.
     if (editors.length === 0) {
       const leaf = this.plugin.app.workspace.getLeaf("tab");
       await leaf.openFile(file);
       if (this.stopped || pathFor(entry.view) !== drag.path
+        || this.sources.get(drag.path) !== drag.source
+        || this.observed.get(entry.view) !== entry
         || this.plugin.app.vault.getAbstractFileByPath(drag.path) !== file) return;
-      editors = leaf.view instanceof MarkdownView && leaf.view.file === file ? [leaf.view] : [];
+      editors = matchingViews();
+      if (!(leaf.view instanceof MarkdownView) || !editors.includes(leaf.view)) return;
     }
-    const view = editors.find((candidate) => candidate.editor.getValue() === plan.expectedSource);
-    if (view == null || editors.some((candidate) => candidate.editor.getValue() !== plan.expectedSource)) return;
+    if (editors.some((candidate) => candidate.file !== file)) return;
+    const view = editors.find((candidate) => candidate.getMode() === "source");
+    if (view == null) {
+      if (editors.length > 0) {
+        const t = this.translate ?? createTranslator(this.settings().language);
+        new Notice(t("notice.editModeRequired"));
+      }
+      return;
+    }
+    if (editors.some((candidate) => displayedMarkdown(candidate) !== plan.expectedSource)) return;
     const editor = view.editor;
     const source = editor.getValue();
     if (source !== drag.source || source.slice(plan.from, plan.to) !== plan.original
@@ -831,13 +843,13 @@ export class NativeOutlineEnhancer {
         source = view.getViewData();
       } else {
         const file = this.plugin.app.vault.getAbstractFileByPath(path);
-        if (!(file instanceof TFile) || file.extension !== "md") {
+        if (!(file instanceof TFile) || file.extension.toLowerCase() !== "md") {
           this.forgetSource(path);
           return;
         }
         const editor = this.plugin.app.workspace.getLeavesOfType("markdown").map((leaf) => leaf.view)
           .find((view): view is MarkdownView => view instanceof MarkdownView && view.file === file);
-        source = editor?.editor.getValue() ?? await this.plugin.app.vault.cachedRead(file);
+        source = editor == null ? await this.plugin.app.vault.cachedRead(file) : displayedMarkdown(editor);
       }
       if (this.pendingReads.get(path) !== request || !this.usesSource(path)) return;
       const changed = this.receiveSource(path, source);

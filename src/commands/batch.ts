@@ -242,7 +242,7 @@ export class BatchController {
           if (!child.path.startsWith(prefix)) continue;
           if (child instanceof TFolder) {
             folders.push(child);
-          } else if (child instanceof TFile && child.extension === "md" && !isExcluded(child.path, excludedFolders)) {
+          } else if (child instanceof TFile && child.extension.toLowerCase() === "md" && !isExcluded(child.path, excludedFolders)) {
             files.push(child);
           }
         }
@@ -291,7 +291,7 @@ export class BatchController {
       !currentViews.includes(view)
       || view.file !== file
       || view.file?.path !== path
-      || view.editor.getValue() !== expected
+      || displayedMarkdown(view) !== expected
     ))) return false;
     return this.openMarkdownViewsMatch(expectedSources, expectedFiles, currentViews);
   }
@@ -308,7 +308,7 @@ export class BatchController {
       const expectedFile = expectedFiles?.get(path);
       return expected != null
         && (expectedFile == null || view.file === expectedFile)
-        && view.editor.getValue() === expected;
+        && displayedMarkdown(view) === expected;
     });
   }
 
@@ -348,7 +348,7 @@ export class BatchController {
     return this.openMarkdownViews().every((view) => {
       if (view.file?.path !== item.path) return true;
       if (view.file !== item.file) return false;
-      const current = view.editor.getValue();
+      const current = displayedMarkdown(view);
       return current === expected || current === replacement;
     });
   }
@@ -449,7 +449,7 @@ export class BatchController {
     const views = this.openMarkdownViews().filter((view) => view.file?.path === file.path);
     if (views.some((view) => view.file !== file)) return null;
     if (views.length === 0) return this.app.vault.cachedRead(file);
-    const sources = new Set(views.map((view) => view.editor.getValue()));
+    const sources = new Set(views.map((view) => displayedMarkdown(view)));
     return sources.size === 1 ? sources.values().next().value ?? "" : null;
   }
 

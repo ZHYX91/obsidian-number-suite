@@ -49,7 +49,8 @@ describe("native Outline metadata catch-up", () => {
         innerEl.textContent = "Chapter";
       },
     });
-    const file = new (TFile as unknown as new (path: string) => TFile)("Note.md");
+    const file = new (TFile as unknown as new (path: string) => TFile)("Note.MD");
+    Object.assign(view, { getState: () => ({ file: file.path }) });
     const editor = { getValue: () => source };
     const markdown = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, { file, editor });
     type Listener = (...args: never[]) => void;

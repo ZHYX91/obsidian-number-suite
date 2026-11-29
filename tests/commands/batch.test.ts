@@ -264,19 +264,19 @@ describe("BatchController preview", () => {
   });
 
   it("counts only Markdown sources inside the selected folder after exclusions", async () => {
-    const test = harness({ "work/a.md": "# A", "work/nested/b.md": "Plain text",
+    const test = harness({ "work/a.MD": "# A", "work/nested/b.Md": "Plain text",
       "work/image.png": "image", "work/private/c.md": "# Private", "workspace/d.md": "# Different folder" }, null, ["work/private"]);
-    const nested = test.addFolder("work/nested", [test.getFile("work/nested/b.md")!]);
+    const nested = test.addFolder("work/nested", [test.getFile("work/nested/b.Md")!]);
     const excluded = test.addFolder("work/private");
     Object.defineProperty(excluded.folder, "children", { get() { throw new Error("traversed an excluded folder"); } });
-    const selected = test.addFolder("work", [nested.folder, excluded.folder, test.getFile("work/a.md")!,
+    const selected = test.addFolder("work", [nested.folder, excluded.folder, test.getFile("work/a.MD")!,
       test.getFile("work/image.png")!, test.getFile("workspace/d.md")!]);
     const read = vi.fn<(file: TFile) => void>();
     test.setReadHook(read);
     await preview(test.controller, "write", new AbortController().signal, selected);
     expect(test.getMarkdownFiles).not.toHaveBeenCalled();
     expect(modal.options?.checkedCount).toBe(2);
-    expect(read.mock.calls.map(([file]) => file.path)).toEqual(["work/a.md", "work/nested/b.md"]);
+    expect(read.mock.calls.map(([file]) => file.path)).toEqual(["work/a.MD", "work/nested/b.Md"]);
     test.addFolder("work");
     await preview(test.controller, "write", new AbortController().signal, selected);
     expect(modal.options).toBeNull();
@@ -609,6 +609,17 @@ describe("BatchController apply", () => {
     expect(test.save).not.toHaveBeenCalled();
     expect(test.getStored()).toBeNull();
     expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchChanged");
+  });
+
+  it.each([true, false])("compares a Reading pane's displayed text during batch apply (matching: %s)", async (matching) => {
+    const test = applyHarness("before", matching ? "retired" : "before");
+    Object.assign(test.view, { getMode: () => "preview", getViewData: () => matching ? "before" : "unsaved reading text" });
+
+    await applyPreview(test.controller, previewDocument("before", "after"));
+
+    expect(test.contents.get("a.md")).toBe(matching ? "after" : "before");
+    expect(test.save).not.toHaveBeenCalled();
+    if (!matching) expect(test.getStored()).toBeNull();
   });
 
   it("uses a matching saved buffer without dispatching an unguarded editor save", async () => {
