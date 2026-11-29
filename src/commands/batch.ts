@@ -1,3 +1,4 @@
+import { displayedMarkdown } from "../adapters/markdown-source-binding";
 import { App, MarkdownView, Notice, TFile, TFolder } from "obsidian";
 
 import type { Translate } from "../config/i18n";
@@ -193,7 +194,7 @@ export class BatchController {
         ) throw new BatchChangedError();
         if (item.before !== item.after) {
           try {
-            await this.replaceBoundExactly(item, item.before, item.after);
+            await this.replaceBoundExactly(item, item.before, item.after, "undo");
             restored.push(item);
           } catch (error) {
             if (error instanceof BatchWriteUncertainError) restored.push(item);
@@ -202,6 +203,7 @@ export class BatchController {
         }
         remainingSources.delete(item.path);
       }
+      await this.verifyCompletedWrites(verified);
       this.assertActive();
       await this.persistence.setLastBatch(null);
       this.notify(translate("notice.undoDone", { count: restored.length }));
@@ -318,6 +320,26 @@ export class BatchController {
     return files.every((item) => this.fileBindingIsCurrent(item.file, item.path));
   }
 
+  private async verifyCompletedWrites(files: readonly BoundBatchFile[]): Promise<void> {
+    for (const item of files) {
+      this.assertActive();
+      if (!this.fileBindingIsCurrent(item.file, item.path)
+        || await this.app.vault.read(item.file) !== item.after) throw new BatchChangedError();
+    }
+    if (!this.bindingsAreCurrent(files)) throw new BatchChangedError();
+
+    const filesByPath = new Map(files.map((item) => [item.path, item]));
+    for (const view of this.openMarkdownViews()) {
+      const item = filesByPath.get(view.file?.path ?? "");
+      if (item == null) continue;
+      const current = displayedMarkdown(view);
+      // Obsidian may still be propagating the exact write to another pane.
+      if (view.file !== item.file || (current !== item.before && current !== item.after)) {
+        throw new BatchChangedError();
+      }
+    }
+  }
+
   private openMarkdownViewsCompatible(
     item: BoundBatchFile,
     expected: string,
@@ -335,9 +357,15 @@ export class BatchController {
     item: BoundBatchFile,
     expected: string,
     replacement: string,
-    compensating = false,
+    mode: "apply" | "undo" | "rollback",
   ): Promise<void> {
-    if (!compensating) this.assertActive();
+    const checkWrite = (): void => {
+      if (mode !== "rollback") this.assertActive();
+      if (mode === "apply" && isExcluded(item.path, this.getSettings().excludedFolders)) {
+        throw new BatchChangedError();
+      }
+    };
+    checkWrite();
     if (
       !this.fileBindingIsCurrent(item.file, item.path)
       || !this.openMarkdownViewsCompatible(item, expected, replacement)
@@ -347,7 +375,7 @@ export class BatchController {
     let replacementAccepted = false;
     try {
       await this.app.vault.process(item.file, (current) => {
-        if (!compensating) this.assertActive();
+        checkWrite();
         if (
           !this.fileBindingIsCurrent(item.file, item.path)
           || !this.openMarkdownViewsCompatible(item, expected, replacement)
@@ -357,7 +385,7 @@ export class BatchController {
         // A rejected forward process may never have committed its replacement.
         // Compensation can confirm that the original text is already present,
         // under the same file/editor guards, without accepting unrelated edits.
-        if (current !== expected && !(compensating && current === replacement)) {
+        if (current !== expected && !(mode === "rollback" && current === replacement)) {
           throw new ContentConflictError(item.path);
         }
         replacementAccepted = true;
@@ -381,7 +409,7 @@ export class BatchController {
     const results: BatchRollbackResult[] = [];
     for (const item of [...replacements].reverse()) {
       try {
-        await this.replaceBoundExactly(item, item.after, item.before, true);
+        await this.replaceBoundExactly(item, item.after, item.before, "rollback");
         results.push({ path: item.path, status: "restored" });
       } catch (error) {
         results.push({
@@ -521,8 +549,9 @@ export class BatchController {
     )));
     const files: BoundBatchFile[] = [];
     const seen = new Set<string>();
+    const { excludedFolders } = this.getSettings();
     for (const document of documents) {
-      if (seen.has(document.path)) {
+      if (seen.has(document.path) || isExcluded(document.path, excludedFolders)) {
         this.notify(translate("notice.batchChanged"));
         return false;
       }
@@ -575,7 +604,7 @@ export class BatchController {
           || !this.openMarkdownViewsMatch(remainingSources, bindings)
         ) throw new BatchChangedError();
         try {
-          await this.replaceBoundExactly(item, item.before, item.after);
+          await this.replaceBoundExactly(item, item.before, item.after, "apply");
           modified.push(item);
         } catch (error) {
           if (error instanceof BatchWriteUncertainError) modified.push(item);
@@ -588,6 +617,7 @@ export class BatchController {
         status: "applied",
         files: pendingSnapshot.files.map((item) => ({ ...item })),
       };
+      await this.verifyCompletedWrites(files);
       this.assertActive();
       await this.persistence.setLastBatch(appliedSnapshot);
       this.notify(translate("notice.batchApplied", { count: modified.length }));

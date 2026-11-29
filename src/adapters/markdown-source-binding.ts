@@ -1,5 +1,9 @@
 import { MarkdownView, type App, type TFile, type WorkspaceLeaf } from "obsidian";
 
+export function displayedMarkdown(view: MarkdownView): string {
+  return view.getMode() === "preview" ? view.getViewData() : view.editor.getValue();
+}
+
 export function isExternalMarkdownPath(path?: string | null): boolean {
   return path?.startsWith("file:") === true;
 }
