@@ -490,8 +490,15 @@ export class NativeOutlineEnhancer {
         || this.plugin.app.vault.getAbstractFileByPath(drag.path) !== file) return;
       editors = leaf.view instanceof MarkdownView && leaf.view.file === file ? [leaf.view] : [];
     }
-    const view = editors.find((candidate) => candidate.getMode() === "source" && displayedMarkdown(candidate) === plan.expectedSource);
-    if (view == null || editors.some((candidate) => displayedMarkdown(candidate) !== plan.expectedSource)) return;
+    const view = editors.find((candidate) => candidate.getMode() === "source");
+    if (view == null) {
+      if (editors.length > 0) {
+        const t = this.translate ?? createTranslator(this.settings().language);
+        new Notice(t("notice.editModeRequired"));
+      }
+      return;
+    }
+    if (editors.some((candidate) => displayedMarkdown(candidate) !== plan.expectedSource)) return;
     const editor = view.editor;
     const source = editor.getValue();
     if (source !== drag.source || source.slice(plan.from, plan.to) !== plan.original

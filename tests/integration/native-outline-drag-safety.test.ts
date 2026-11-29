@@ -16,7 +16,7 @@ vi.mock("obsidian", async (original) => ({
     }
   },
 }));
-import { ItemView, MarkdownView, TFile } from "obsidian";
+import { ItemView, MarkdownView, Notice, TFile } from "obsidian";
 import { DEFAULT_SETTINGS } from "../../src/config/settings";
 import { createTranslator } from "../../src/config/i18n";
 import { NativeOutlineEnhancer } from "../../src/integration/native-outline";
@@ -112,6 +112,7 @@ describe("native Outline section gestures", () => {
     Object.assign(h.markdown, { getMode: () => "preview", getViewData: () => source + "new reading text" });
     drag(h.row(6), "drop");
     expect(h.transaction).not.toHaveBeenCalled();
+    expect((Notice as unknown as { messages: string[] }).messages.at(-1)).toBe(createTranslator("zh")("notice.editModeRequired"));
     h.enhancer.stop();
   });
   it("rejects a stale editor even if the Outline snapshot has not refreshed", () => {
