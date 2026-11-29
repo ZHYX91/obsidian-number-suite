@@ -1,5 +1,6 @@
+import { displayedMarkdown } from "../adapters/markdown-source-binding";
 import { workspaceDocuments } from "../adapters/obsidian/workspace-documents";
-import { Component, type App } from "obsidian";
+import { Component, MarkdownView, type App } from "obsidian";
 
 import {
   parseNoteOverrides,
@@ -69,6 +70,10 @@ function sourceForTarget(app: App, target: HTMLElement): string | null {
   let source: string | null = null;
   app.workspace.iterateAllLeaves((leaf) => {
     if (source != null || !leaf.view.containerEl.contains(target)) return;
+    if (leaf.view instanceof MarkdownView) {
+      source = displayedMarkdown(leaf.view);
+      return;
+    }
     const candidate = leaf.view as unknown as {
       readonly editor?: { getValue?: () => string };
     };

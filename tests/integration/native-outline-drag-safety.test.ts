@@ -64,7 +64,7 @@ function setup(configured = DEFAULT_SETTINGS) {
   Object.assign(view, { tree: { root: { vChildren: { _children: rows } } } });
   runtime.decorate(runtime.observed.get(view));
   const row = (line: number): HTMLElement => rows.find((value) => value.heading.position.start.line === line)!.innerEl;
-  return { enhancer, runtime, view, row, headings, transaction, editor, requestUpdate,
+  return { enhancer, runtime, view, markdown, row, headings, transaction, editor, requestUpdate,
     replaceFile: () => { registeredFile = new (TFile as unknown as new (path: string) => TFile)("Note.md"); }, setBuffer: (value: string) => { buffer = value; } };
 }
 function drag(target: HTMLElement, type: string, clientY = 1): Event {
@@ -104,6 +104,14 @@ describe("native Outline section gestures", () => {
     expect(reordered.filter((item) => item.__numberSuiteExtra === "extended").map((item) => [
       item.heading, item.position.start.line,
     ])).toEqual([["Second", 1], ["First", 3], ["Child", 6]]);
+    h.enhancer.stop();
+  });
+  it("does not write a drag plan to the editor after its pane switches to Reading view", () => {
+    const h = setup();
+    drag(h.row(1), "dragstart"); drag(h.row(6), "dragover");
+    Object.assign(h.markdown, { getMode: () => "preview", getViewData: () => source + "new reading text" });
+    drag(h.row(6), "drop");
+    expect(h.transaction).not.toHaveBeenCalled();
     h.enhancer.stop();
   });
   it("rejects a stale editor even if the Outline snapshot has not refreshed", () => {

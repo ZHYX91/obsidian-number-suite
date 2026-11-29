@@ -1,5 +1,9 @@
 import { MarkdownView, type App, type TFile, type WorkspaceLeaf } from "obsidian";
 
+export function displayedMarkdown(view: MarkdownView): string {
+  return view.getMode() === "preview" ? view.getViewData() : view.editor.getValue();
+}
+
 export function isExternalMarkdownPath(path?: string | null): boolean {
   return path?.startsWith("file:") === true;
 }
@@ -40,17 +44,17 @@ export async function readBoundMarkdownSource(
     ? preferredLeaf
     : null;
   if (preferred?.view instanceof MarkdownView) {
-    return { leaf: preferred, source: preferred.view.editor.getValue() };
+    return { leaf: preferred, source: displayedMarkdown(preferred.view) };
   }
 
   const active = app.workspace.getActiveViewOfType(MarkdownView);
   if (active?.file === file && matching.includes(active.leaf)) {
-    return { leaf: active.leaf, source: active.editor.getValue() };
+    return { leaf: active.leaf, source: displayedMarkdown(active) };
   }
 
   const only = matching.length === 1 ? matching[0] ?? null : null;
   if (only?.view instanceof MarkdownView) {
-    return { leaf: only, source: only.view.editor.getValue() };
+    return { leaf: only, source: displayedMarkdown(only.view) };
   }
   return { leaf: null, source: await app.vault.cachedRead(file) };
 }

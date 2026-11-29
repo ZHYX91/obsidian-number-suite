@@ -626,6 +626,17 @@ describe("heading map interactions", () => {
     expect(selected?.children[0]?.title).toBe("Child B");
   });
 
+  it("follows the displayed source when a Reading pane becomes active", () => {
+    const view = makeView();
+    const refreshMap = vi.fn().mockResolvedValue(undefined);
+    Object.assign(view, { refreshMap });
+    const markdown = Object.assign(Object.create(MarkdownView.prototype), {
+      file: { path: "Same.md", extension: "md" }, getMode: () => "preview",
+      getViewData: () => "# Displayed", editor: { getValue: () => "# Hidden" },
+    });
+    view.onActiveLeafChange({ view: markdown } as WorkspaceLeaf);
+    expect(refreshMap).toHaveBeenCalledWith("# Displayed", "Same.md");
+  });
   it("cancels an old buffer refresh when switching panes of the same file", () => {
     vi.useFakeTimers();
     const view = makeView();
