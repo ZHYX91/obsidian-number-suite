@@ -45,10 +45,14 @@ Figure: Architecture
 
 Déplacer une légende ou corriger la casse de son mot-clé conserve ses identifiants de bloc, sur la même ligne ou sur les lignes suivantes. Les références de bloc existantes restent rattachées à cette légende.
 
+La numérotation des liens ordinaires vers un titre de la même note (par exemple `[[#Plan]]`) s’active séparément et est désactivée par défaut. « Copier le renvoi » réutilise un identifiant de bloc existant. Si un nouvel identifiant est nécessaire, vérifiez la modification dans l’aperçu avant l’écriture. `[^footnote:id]` suit la même numérotation que `[^id]` pour les notes de bas de page.
+
 <!-- section: numbering -->
 ## Styles et sécurité des fichiers
 
 Plusieurs styles sont proposés : hiérarchique, exemples administratifs et juridiques chinois, ainsi que des formes traditionnelles chinoises, japonaises, coréennes et arabo-indiennes. Changer la langue ne change pas automatiquement le style. Sélectionner un style ne modifie pas Markdown. L’écriture, la suppression ou la renumérotation des titres, la création de légendes ou d’identifiants de renvoi peuvent modifier un fichier. Vérifiez l’aperçu et sauvegardez vos notes : les liens vers les titres peuvent être affectés. Les niveaux de titre 7 à 9 sont une extension.
+
+L’ajout de marqueurs invisibles U+2060 lors de l’écriture des numéros est expérimental et désactivé par défaut. Le nettoyage permet de retirer les marqueurs seuls en conservant les numéros visibles. « Tout rétablir » efface les réglages Number Suite propres à cette note, qui reprend les réglages globaux. Ses autres propriétés sont conservées.
 
 <!-- section: settings -->
 ## Où régler les options
