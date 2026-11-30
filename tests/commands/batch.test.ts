@@ -10,12 +10,19 @@ import type { PreviewDocument, PreviewModalOptions } from "../../src/ui/preview-
 import type { BatchModal, BatchPreview, BatchScope } from "../../src/ui/batch-modals";
 
 type PreparePreview = ConstructorParameters<typeof BatchModal>[3];
-const modal = vi.hoisted(() => ({ prepare: null as PreparePreview | null, options: null as BatchPreview | null }));
+const modal = vi.hoisted(() => ({
+  prepare: null as PreparePreview | null,
+  options: null as BatchPreview | null,
+  discard: null as (() => Promise<void>) | null,
+}));
 
 vi.mock("../../src/ui/batch-modals", () => ({
   BatchModal: class {
     constructor(_app: App, _translate: Translate, _owner: AbortSignal, prepare: PreparePreview) { modal.prepare = prepare; }
     open(): void {}
+  },
+  confirmDiscardBatchRecovery(_app: App, _translate: Translate, _signal: AbortSignal, discard: () => Promise<void>) {
+    modal.discard = discard;
   },
 }));
 
@@ -83,9 +90,11 @@ function harness(
       iterateAllLeaves: (callback: (leaf: { view: MarkdownView }) => void) => leaves.forEach(callback),
     },
   } as unknown as App;
+  const archiveLastBatch = vi.fn(async (_snapshot: LastBatchSnapshot) => "recovery-discarded-fixture.json");
   const persistence: BatchPersistence = {
     ensureLoaded: async () => undefined,
     getLastBatch: () => stored,
+    archiveLastBatch,
     setLastBatch: async (next) => {
       persistenceCalls += 1;
       stored = next;
@@ -96,6 +105,7 @@ function harness(
   return {
     contents,
     cachedSources,
+    archiveLastBatch,
     controller: new BatchController(app, () => ({ ...DEFAULT_SETTINGS, excludedFolders, selectedSchemeId: "hierarchical" }), persistence),
     getMarkdownFiles: vault.getMarkdownFiles,
     addFolder: (path: string, children: Array<TFile | TFolder> = []) => {
@@ -179,6 +189,7 @@ function applyHarness(diskSource: string, bufferSource: string) {
     ensureLoaded: async () => undefined,
     getLastBatch: () => stored,
     setLastBatch: async (next) => { stored = next; },
+    archiveLastBatch: async () => { throw new Error("Unexpected recovery archive"); },
   };
   return {
     contents,
@@ -224,6 +235,7 @@ async function applyPreviews(
 beforeEach(() => {
   modal.prepare = null;
   modal.options = null;
+  modal.discard = null;
   (Notice as unknown as { readonly messages: string[] }).messages.length = 0;
 });
 
@@ -239,6 +251,103 @@ describe("BatchController preview", () => {
     if (modal.options == null) throw new Error("Expected a batch preview");
     return modal.options;
   }
+
+  async function leavePendingRecovery() {
+    const test = harness({ "work/a.md": "# A", "work/b.md": "# B", "other/c.md": "# C" });
+    const scope = test.addFolder("work", [test.getFile("work/a.md")!, test.getFile("work/b.md")!]);
+    test.setProcessHook((path, call) => {
+      if (path === "work/b.md" && call === 2) test.contents.set(path, "# External edit");
+      if (path === "work/a.md" && call === 3) throw new Error("Controlled rollback failure");
+    });
+    await preview(test.controller, "write", new AbortController().signal, scope);
+    const first = currentPreview();
+    const after = first.documents.find(({ path }) => path === "work/a.md")?.plan.result;
+    expect(after).toBeDefined();
+    await first.onConfirm(first.documents);
+    expect(test.contents.get("work/a.md")).toBe(after);
+    expect(test.contents.get("work/b.md")).toBe("# External edit");
+    expect(test.getStored()?.status).toBe("pending");
+    expect(test.processCalls()).toBe(3);
+    return test;
+  }
+
+  it("retains unresolved recovery when a new folder preview is confirmed", async () => {
+    const test = await leavePendingRecovery();
+    const recovery = test.getStored();
+    const other = test.addFolder("other", [test.getFile("other/c.md")!]);
+    await preview(test.controller, "write", new AbortController().signal, other);
+    const second = currentPreview();
+    await second.onConfirm(second.documents);
+    expect(test.processCalls()).toBe(3);
+    expect(test.contents.get("other/c.md")).toBe("# C");
+    expect(test.getStored()).toBe(recovery);
+  });
+
+  it("restores an unresolved write without touching an unwritten note that changed", async () => {
+    const test = await leavePendingRecovery();
+    await test.controller.undo((key) => key);
+    expect(test.contents.get("work/a.md")).toBe("# A");
+    expect(test.contents.get("work/b.md")).toBe("# External edit");
+    expect(test.getStored()).toBeNull();
+  });
+
+  it("does not undo into a same-path replacement with the batch output as its contents", async () => {
+    const test = harness({ "a.md": "# A" });
+    await preview(test.controller);
+    const offered = currentPreview();
+    await offered.onConfirm(offered.documents);
+    const after = test.contents.get("a.md");
+    expect(after).toBeDefined();
+    test.renameFile("a.md", "archived.md");
+    test.replaceFile("a.md");
+    test.contents.set("a.md", after!);
+    const recovery = test.getStored();
+    await test.controller.undo((key) => key);
+    expect(test.contents.get("a.md")).toBe(after);
+    expect(test.contents.get("archived.md")).toBe(after);
+    expect(test.processCalls()).toBe(1);
+    expect(test.getStored()).toBe(recovery);
+  });
+
+  it("archives confirmed recovery before clearing it and does not write notes", async () => {
+    const test = await leavePendingRecovery();
+    const recovery = test.getStored();
+    const before = [...test.contents];
+    await test.controller.discardPendingRecovery((key) => key);
+    expect(test.archiveLastBatch).not.toHaveBeenCalled();
+    expect(test.getStored()).toBe(recovery);
+
+    test.archiveLastBatch.mockRejectedValueOnce(new Error("Archive storage unavailable"));
+    await modal.discard!();
+    expect(test.getStored()).toBe(recovery);
+
+    await test.controller.discardPendingRecovery((key) => key);
+    test.archiveLastBatch.mockImplementationOnce(async () => {
+      expect(test.getStored()).toBe(recovery);
+      return "recovery-discarded-fixture.json";
+    });
+    await modal.discard!();
+    expect(test.archiveLastBatch).toHaveBeenLastCalledWith(recovery);
+    expect(test.getStored()).toBeNull();
+    expect([...test.contents]).toEqual(before);
+    expect(test.processCalls()).toBe(3);
+  });
+
+  it("keeps newer recovery if an old discard prompt is confirmed", async () => {
+    const test = await leavePendingRecovery();
+    await test.controller.discardPendingRecovery((key) => key);
+    const confirm = modal.discard!;
+    await test.controller.undo((key) => key);
+    const scope = test.addFolder("other", [test.getFile("other/c.md")!]);
+    await preview(test.controller, "write", new AbortController().signal, scope);
+    const second = currentPreview();
+    await second.onConfirm(second.documents);
+    const recovery = test.getStored();
+    expect(recovery?.status).toBe("applied");
+    await confirm();
+    expect(test.getStored()).toBe(recovery);
+    expect(test.archiveLastBatch).not.toHaveBeenCalled();
+  });
 
   it("counts every inspected source and keeps warning-only files outside recovery", async () => {
     const test = harness({ "a.md": "# Alpha", "b.md": "#", "c.md": "Plain text" });
@@ -521,6 +630,7 @@ describe("BatchController recovery loading", () => {
       ensureLoaded: async () => { loaded = true; },
       getLastBatch: () => loaded ? recovery : null,
       setLastBatch: async () => undefined,
+      archiveLastBatch: async () => { throw new Error("Unexpected recovery archive"); },
     };
     const controller = new BatchController(app, () => DEFAULT_SETTINGS, persistence);
 
@@ -581,7 +691,7 @@ describe("BatchController undo", () => {
 
     expect(test.contents.get("a.md")).toBe("user-edit");
     expect(test.contents.get("b.md")).toBe("after-b");
-    expect(test.getStored()).toBe(recovery);
+    expect(test.getStored()).toEqual({ ...recovery, status: "pending" });
   });
 
   it("aborts when an open editor cannot be synchronized and leaves disk and recovery untouched", async () => {
@@ -820,10 +930,17 @@ describe("BatchController apply", () => {
     test.setProcessHook((_path, call) => { if (call === 2 || call === 3) throw new Error("controlled failure"); });
     await test.controller.undo(createTranslator("en"));
     expect([...test.contents]).toEqual([["a.md", "before:a.md"], ["b.md", "after-b"]]);
-    expect(test.getStored()).toBe(recovery);
+    const pending = test.getStored();
+    expect(pending).toEqual({ ...recovery, status: "pending" });
     expect((Notice as unknown as { readonly messages: string[] }).messages).toContain(
       createTranslator("en")("notice.batchRollbackIncomplete", { restored: 0, failed: 1, uncertain: 0, files: "a.md" }),
     );
+    await applyPreview(test.controller, previewDocument("before:a.md", "another change"));
+    expect(test.getStored()).toBe(pending);
+    expect(test.processCalls()).toBe(3);
+    await test.controller.undo((key) => key);
+    expect(test.contents.get("b.md")).toBe("before:b.md");
+    expect(test.getStored()).toBeNull();
   });
 
   it("does not claim recovery when preflight fails or recovery persistence is unconfirmed", async () => {
@@ -874,7 +991,7 @@ describe("BatchController apply", () => {
 
     expect(test.contents.get("a.md")).toBe("replacement content");
     expect(test.contents.get("b.md")).toBe(mode === "undo" ? "after-b" : "before-b");
-    expect(test.getStored()?.status).toBe(mode === "undo" ? "applied" : "pending");
+    expect(test.getStored()?.status).toBe("pending");
     expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchRollbackIncomplete");
   });
 
@@ -1002,7 +1119,7 @@ describe("batch write boundary recovery", () => {
 
     expect(test.contents.get("a.md")).toBe("new external edit");
     expect(test.contents.get("b.md")).toBe(mode === "apply" ? "before-b" : "after-b");
-    expect(test.getStored()?.status).toBe(mode === "apply" ? "pending" : "applied");
+    expect(test.getStored()?.status).toBe("pending");
     expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchRollbackIncomplete");
   });
 
@@ -1059,7 +1176,7 @@ describe("batch write boundary recovery", () => {
     expect(test.contents.get("b.md")).toBe("before-b");
     expect(open.view.editor.getValue()).toBe("new user input");
     expect(test.getStored()?.status).toBe("pending");
-    expect(test.getStored()?.files).toHaveLength(2);
+    expect(test.getStored()?.files.map(({ path }) => path)).toEqual(["a.md"]);
   });
 
   it("settles an interrupted Undo and keeps its recovery rather than restoring later files", async () => {
@@ -1128,7 +1245,7 @@ describe("batch write boundary recovery", () => {
     await test.controller.undo((key) => key);
     expect(test.contents.get("a.md")).toBe("before:a.md");
     expect(open.view.editor.getValue()).toBe("typing after restore");
-    expect(test.getStored()).toBe(recovery);
+    expect(test.getStored()).toEqual({ ...recovery, status: "pending" });
     expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchRollbackIncomplete");
   });
 

@@ -114,11 +114,14 @@ describe("plugin localization lifecycle", () => {
     chrome.addRibbon();
     const commands = chrome.localizedCommands.map(({ command }) => command);
     const originals = commands.map(({ id, name, callback, checkCallback }) => ({ id, name, callback, checkCallback }));
-    expect(commands).toHaveLength(12);
+    expect(commands).toHaveLength(13);
+    const discardRecovery = commands.find(({ id }) => id.endsWith(":discard-pending-batch-recovery"));
+    expect(discardRecovery?.name).toContain(createTranslator("en")("command.batch.discardRecovery"));
     const chinese = cloneSettings(plugin.settings);
     chinese.language = "zh";
     plugin.scheduleSettings(chinese, "none");
     expect(commands.every((command, index) => command.name !== originals[index]?.name)).toBe(true);
+    expect(discardRecovery?.name).toContain(createTranslator("zh")("command.batch.discardRecovery"));
     expect(chrome.ribbonEl?.getAttribute("aria-label")).toBe(createTranslator("zh")("panel.ribbon"));
     const english = cloneSettings(plugin.settings);
     english.language = "en";

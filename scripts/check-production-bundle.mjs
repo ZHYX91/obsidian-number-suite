@@ -28,6 +28,10 @@ for (const staticFile of ["manifest.json", "styles.css"]) {
 }
 
 const bundle = await readFile(path.join(root, "dist", "main.js"), "utf8");
+const yamlLicense = await readFile(new URL("LICENSE", import.meta.resolve("yaml/package.json")), "utf8");
+if (!bundle.includes(yamlLicense.trim()) || bundle.includes('require("yaml")')) {
+  throw new Error("Production bundle must include the YAML parser and its ISC license.");
+}
 if (Buffer.byteLength(bundle) > 1_500_000) {
   throw new Error("Production bundle exceeds the 1.5 MB release budget.");
 }

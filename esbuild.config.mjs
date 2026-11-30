@@ -1,5 +1,5 @@
 import { watch } from "node:fs";
-import { copyFile, mkdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 
 import esbuild from "esbuild";
@@ -8,6 +8,7 @@ const production = process.argv.includes("production");
 const projectRoot = process.cwd();
 const outputDirectory = path.join(projectRoot, "dist");
 const staticAssets = ["manifest.json", "styles.css"];
+const yamlLicense = await readFile(new URL("LICENSE", import.meta.resolve("yaml/package.json")), "utf8");
 
 const syncStaticAssets = async () => {
   await mkdir(outputDirectory, { recursive: true });
@@ -30,6 +31,7 @@ const context = await esbuild.context({
   format: "cjs",
   target: "es2020",
   platform: "browser",
+  banner: { js: `/* Bundled yaml library (ISC)\n${yamlLicense.trim()}\n*/` },
   outfile: path.join(outputDirectory, "main.js"),
   sourcemap: production ? false : "inline",
   minify: production,

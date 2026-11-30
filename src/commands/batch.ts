@@ -12,7 +12,7 @@ import { digestText } from "../core/text-digest";
 import { InvalidBatchRecoveryError } from "../application/recovery-session";
 import { ContentConflictError } from "../application/conditional-replace";
 import { withBatchSettlement } from "../adapters/obsidian/batch-settlement";
-import { BatchModal, type BatchScope, type BatchPreview } from "../ui/batch-modals";
+import { BatchModal, confirmDiscardBatchRecovery, type BatchScope, type BatchPreview } from "../ui/batch-modals";
 import type { PreviewApplyResult, PreviewDocument } from "../ui/preview-modal";
 import { createSourcePlan } from "./transform-options";
 
@@ -20,6 +20,7 @@ export interface BatchPersistence {
   ensureLoaded(): Promise<void>;
   getLastBatch(): LastBatchSnapshot | null;
   setLastBatch(snapshot: LastBatchSnapshot | null): Promise<void>;
+  archiveLastBatch(snapshot: LastBatchSnapshot): Promise<string>;
 }
 
 function isExcluded(path: string, excludedFolders: readonly string[]): boolean {
@@ -74,6 +75,7 @@ export function planNeedsPreview(plan: TransformPlan): boolean {
 
 export class BatchController {
   private readonly modalLifetime = new AbortController();
+  private readonly recoveryBindings = new WeakMap<LastBatchSnapshot, ReadonlyMap<string, TFile>>();
   private operationActive = false;
   private disposed = false;
 
@@ -126,6 +128,33 @@ export class BatchController {
     await this.runExclusive(translate, async () => this.undoExclusive(translate));
   }
 
+  async discardPendingRecovery(translate: Translate): Promise<void> {
+    await this.runExclusive(translate, async () => {
+      await this.persistence.ensureLoaded();
+      if (this.disposed) return;
+      const snapshot = this.persistence.getLastBatch();
+      if (snapshot?.status !== "pending") {
+        this.notify(translate("notice.noPendingRecovery"));
+        return;
+      }
+      confirmDiscardBatchRecovery(this.app, translate, this.modalLifetime.signal, async () => {
+        await this.runExclusive(translate, async () => {
+          await this.persistence.ensureLoaded();
+          if (this.disposed) return;
+          if (this.persistence.getLastBatch() !== snapshot) {
+            this.notify(translate("notice.batchRecoveryChanged"));
+            return;
+          }
+          const path = await this.persistence.archiveLastBatch(snapshot);
+          if (this.disposed) return;
+          this.notify(translate("notice.batchRecoveryArchived", { path }));
+          await this.persistence.setLastBatch(null);
+          this.notify(translate("notice.batchRecoveryDiscarded"));
+        });
+      });
+    });
+  }
+
   private async undoExclusive(translate: Translate): Promise<void> {
     await this.persistence.ensureLoaded();
     if (this.disposed) return;
@@ -137,9 +166,10 @@ export class BatchController {
     const preflight: BoundBatchFile[] = [];
     const bindings = new Map<string, TFile>();
     const expectedSources = new Map<string, string>();
+    const originalBindings = this.recoveryBindings.get(snapshot);
     for (const item of snapshot.files) {
       const file = this.app.vault.getAbstractFileByPath(item.path);
-      if (!(file instanceof TFile)) {
+      if (!(file instanceof TFile) || (originalBindings != null && originalBindings.get(item.path) !== file)) {
         this.notify(translate("notice.undoConflict"));
         return;
       }
@@ -185,7 +215,13 @@ export class BatchController {
     const restored: BoundBatchFile[] = [];
     const remainingSources = new Map(verified.map((item) => [item.path, item.before] as const));
     if (this.disposed) return;
+    const undoPending: LastBatchSnapshot = snapshot.status === "pending" ? snapshot : { ...snapshot, status: "pending" };
+    this.recoveryBindings.set(snapshot, bindings);
+    this.recoveryBindings.set(undoPending, bindings);
     try {
+      if (undoPending !== snapshot && verified.some((item) => item.before !== item.after)) {
+        await this.persistence.setLastBatch(undoPending);
+      }
       for (const item of verified) {
         this.assertActive();
         if (
@@ -215,9 +251,10 @@ export class BatchController {
       }
       let recoverySaved = true;
       try {
-        // Clearing recovery can fail after changing storage. Retain the original
-        // snapshot even when compensating writes also fail.
-        await this.persistence.setLastBatch(snapshot);
+        // An incomplete compensation is itself unresolved recovery. Keep all
+        // original targets so the user can finish undoing the original batch.
+        await this.persistence.setLastBatch(rollback.every((result) => result.status === "restored")
+          ? snapshot : undoPending);
       } catch (persistenceError) {
         recoverySaved = false;
         console.error("Number Suite could not retain the recovery snapshot", persistenceError);
@@ -544,6 +581,12 @@ export class BatchController {
   ): Promise<PreviewApplyResult> {
     await this.persistence.ensureLoaded();
     if (this.disposed) return false;
+    const previousSnapshot = this.persistence.getLastBatch();
+    if (previousSnapshot?.status === "pending") {
+      const message = translate("notice.batchRecoveryPending");
+      this.notify(message);
+      return { message, stale: false };
+    }
     const expectedSources = new Map(documents.map((document) => (
       [document.path, document.plan.source] as const
     )));
@@ -591,10 +634,11 @@ export class BatchController {
       this.notify(message);
       return { message, stale: false };
     }
-    const previousSnapshot = this.persistence.getLastBatch();
     const modified: BoundBatchFile[] = [];
     const remainingSources = new Map(expectedSources);
     if (this.disposed) return false;
+    const recoveryBindings = new Map(files.map(({ path, file }) => [path, file]));
+    this.recoveryBindings.set(pendingSnapshot, recoveryBindings);
     try {
       await this.persistence.setLastBatch(pendingSnapshot);
       for (const item of files) {
@@ -617,6 +661,7 @@ export class BatchController {
         status: "applied",
         files: pendingSnapshot.files.map((item) => ({ ...item })),
       };
+      this.recoveryBindings.set(appliedSnapshot, recoveryBindings);
       await this.verifyCompletedWrites(files);
       this.assertActive();
       await this.persistence.setLastBatch(appliedSnapshot);
@@ -629,8 +674,13 @@ export class BatchController {
       }
       let recoverySaved = true;
       try {
-        await this.persistence.setLastBatch(rollback.every((result) => result.status === "restored")
-          ? previousSnapshot : pendingSnapshot);
+        const unresolved = new Set(rollback.filter((result) => result.status !== "restored").map(({ path }) => path));
+        const recovery = unresolved.size === 0 ? previousSnapshot : {
+          ...pendingSnapshot,
+          files: pendingSnapshot.files.filter(({ path }) => unresolved.has(path)),
+        };
+        if (recovery != null && unresolved.size > 0) this.recoveryBindings.set(recovery, recoveryBindings);
+        await this.persistence.setLastBatch(recovery);
       } catch (persistenceError) {
         recoverySaved = false;
         console.error("Number Suite could not retain the recovery snapshot", persistenceError);

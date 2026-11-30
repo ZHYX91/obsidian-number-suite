@@ -65,4 +65,32 @@ describe("RecoverySession", () => {
     expect(load).toHaveBeenCalledTimes(2);
     expect(session.get()).toBe(snapshot);
   });
+
+  it("reloads storage before trusting recovery after an unacknowledged save", async () => {
+    let stored = snapshot;
+    const pending: LastBatchSnapshot = { ...snapshot, status: "pending" };
+    const load = vi.fn(async () => stored);
+    const session = new RecoverySession({
+      load: async () => structuredClone(await load()),
+      save: async () => {
+        stored = pending;
+        throw new Error("Storage changed before the write failed");
+      },
+    });
+
+    await expect(session.save(pending)).rejects.toThrow("Storage changed");
+    expect(session.status()).toBe("unloaded");
+    await session.ensureLoaded();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(session.get()).toBe(pending);
+  });
+
+  it("does not adopt a known snapshot's identity for a different file payload", async () => {
+    const different = { ...snapshot, files: [{ ...snapshot.files[0]!, before: "different" }] };
+    const load = vi.fn().mockResolvedValueOnce(snapshot).mockResolvedValueOnce(different);
+    const session = new RecoverySession({ load, save: async () => { throw new Error("Uncertain"); } });
+    await expect(session.save({ ...snapshot, status: "pending" })).rejects.toThrow("Uncertain");
+    await session.ensureLoaded();
+    expect(session.get()).toBe(different);
+  });
 });
