@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, Modal } from "obsidian";
 import { ChangePreviewModal, ChangePreviewPane, type PreviewModalOptions, type PreviewDocument } from "../../src/ui/preview-modal";
-import { BatchModal, type BatchPreview } from "../../src/ui/batch-modals";
+import { BatchModal, confirmDiscardBatchRecovery, type BatchPreview } from "../../src/ui/batch-modals";
 import { changedTextParts } from "../../src/ui/preview-diff";
 import { createTranslator } from "../../src/config/i18n";
 import { installDomFixture } from "./dom-fixture";
@@ -51,6 +51,45 @@ function documentPlan(path: string, count: number): PreviewDocument {
 describe("batch setup and confirmation", () => {
   const t = createTranslator("zh");
   beforeEach(() => { installDomFixture(); document.body.replaceChildren(); });
+
+  it("requires explicit confirmation to archive recovery and closes on owner unload", () => {
+    const open = vi.spyOn(Modal.prototype, "open").mockImplementation(function (this: Modal) {
+      const modalEl = document.body.createDiv();
+      const titleEl = modalEl.createEl("h2");
+      Object.assign(this, { modalEl, titleEl });
+      modalEl.appendChild(this.contentEl);
+      this.onOpen();
+    });
+    const close = vi.spyOn(Modal.prototype, "close").mockImplementation(function (this: Modal) {
+      this.onClose();
+      this.modalEl.remove();
+    });
+    try {
+      const discard = vi.fn(async () => undefined);
+      const owner = new AbortController();
+      const ask = () => confirmDiscardBatchRecovery(new App(), t, owner.signal, discard);
+      ask();
+      const cancel = document.querySelector<HTMLButtonElement>("button:first-child")!;
+      expect(cancel.textContent).toBe(t("preview.cancel"));
+      expect(document.activeElement).toBe(cancel);
+      cancel.click();
+      expect(discard).not.toHaveBeenCalled();
+
+      ask();
+      document.querySelector<HTMLButtonElement>("button.mod-warning")!.click();
+      expect(discard).toHaveBeenCalledOnce();
+
+      ask();
+      const detached = document.querySelector<HTMLButtonElement>("button.mod-warning")!;
+      owner.abort();
+      expect(detached.isConnected).toBe(false);
+      detached.click();
+      expect(discard).toHaveBeenCalledOnce();
+    } finally {
+      open.mockRestore();
+      close.mockRestore();
+    }
+  });
 
   it("pages file summaries, keeps keyboard focus and confirms all files even before paging", () => {
     const plan = planHeadingTransform("# Title", "write", {

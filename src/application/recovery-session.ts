@@ -47,7 +47,13 @@ export class RecoverySession {
 
   async save(snapshot: LastBatchSnapshot | null): Promise<void> {
     await this.ensureLoaded();
-    await this.persistence.save(snapshot);
-    this.snapshot = snapshot;
+    try {
+      await this.persistence.save(snapshot);
+      this.snapshot = snapshot;
+    } catch (error) {
+      // Storage may have changed before an adapter error was reported.
+      this.state = "unloaded";
+      throw error;
+    }
   }
 }

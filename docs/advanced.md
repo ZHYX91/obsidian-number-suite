@@ -16,7 +16,11 @@ Roman numeral templates support values from 1 to 3999. Preview checks every gene
 
 A failed batch or Undo can also fail while restoring earlier writes. The result reports how many files were restored, failed to restore, or have an unconfirmed outcome, and identifies the files to inspect. Existing recovery data is retained where storage permits; a separate message reports an unconfirmed recovery save. Keep copies and review affected files before retrying Undo last batch. Concurrent edits are preserved, so a partial recovery must not be treated as a successful full restore.
 
+An unresolved recovery record blocks new batches. Use **Undo the most recent batch** to retry after checking the affected notes. If you need to handle a conflict manually, use **Discard pending batch recovery**. After confirmation, Number Suite saves a verified copy in its plugin folder, reports the copy's path, and clears the active record. Your notes stay as they are. Keep the copy if you still need the original text. A completed batch continues to offer one level of Undo.
+
 Before reporting completion, a batch or Undo rereads all affected files and checks their open panes. If a previously processed file has changed, only writes whose original file identity and content still match can be rolled back.
+
+While the original file objects are tracked, Undo also rejects a replacement with identical text at the same path. After Obsidian restarts, recovery checks the saved path and exact content because the persisted record has no stable file identifier.
 
 ## Extended H7-H9 headings
 

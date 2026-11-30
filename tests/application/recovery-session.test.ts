@@ -65,4 +65,23 @@ describe("RecoverySession", () => {
     expect(load).toHaveBeenCalledTimes(2);
     expect(session.get()).toBe(snapshot);
   });
+
+  it("reloads storage before trusting recovery after an unacknowledged save", async () => {
+    let stored = snapshot;
+    const pending: LastBatchSnapshot = { ...snapshot, status: "pending" };
+    const load = vi.fn(async () => stored);
+    const session = new RecoverySession({
+      load,
+      save: async () => {
+        stored = pending;
+        throw new Error("Storage changed before the write failed");
+      },
+    });
+
+    await expect(session.save(pending)).rejects.toThrow("Storage changed");
+    expect(session.status()).toBe("unloaded");
+    await session.ensureLoaded();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(session.get()).toBe(pending);
+  });
 });

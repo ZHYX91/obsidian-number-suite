@@ -16,6 +16,7 @@ describe("batch recovery lifecycle", () => {
       ensureLoaded: vi.fn(async () => { throw new Error("recovery unavailable"); }),
       getLastBatch,
       setLastBatch,
+      archiveLastBatch: vi.fn(),
     };
     const controller = new BatchController({} as App, () => DEFAULT_SETTINGS, persistence);
 
@@ -34,6 +35,7 @@ describe("batch recovery lifecycle", () => {
       ensureLoaded: () => new Promise<void>((resolve) => { finishLoad = resolve; }),
       getLastBatch,
       setLastBatch: vi.fn(async () => undefined),
+      archiveLastBatch: vi.fn(),
     };
     const controller = new BatchController({} as App, () => DEFAULT_SETTINGS, persistence);
 

@@ -5,8 +5,9 @@ const source = readFileSync(new URL("../../src/app/plugin.ts", import.meta.url),
 
 describe("plugin recovery startup boundary", () => {
   it("constructs a lazy recovery session without awaiting recovery storage during onload", () => {
-    expect(source).toContain("new RecoverySession(new RecoveryStore(this.app, this.manifest))");
-    expect(source).not.toContain("await this.recoveryStore.load()");
+    expect(source).toContain("new RecoveryStore(this.app, this.manifest)");
+    expect(source).toContain("new RecoverySession(recoveryStore)");
+    expect(source).not.toContain("await recoveryStore.load()");
     expect(source).not.toContain("this.lastBatch = await");
   });
 

@@ -5,6 +5,7 @@ All notable changes to Number Suite are documented here.
 ## 0.10.1
 
 - Check all affected notes again before completing a batch or clearing its undo record. Keep concurrent edits and retain recovery when a rollback cannot fully complete.
+- Keep unresolved batch recovery available until you retry Undo or save a recovery copy and clear the active record. Changes in notes the batch never wrote no longer block retrying its recorded writes.
 - Keep folder batches within their selected scope, apply current folder exclusions before writing, and show large preview summaries in pages.
 - Keep numbering tied to the note visible in Reading View. Move H7–H9 sections only when the open panes for the note agree on its source. A successful move remains one undoable edit.
 - Keep modified tab-navigation shortcuts with Obsidian and improve the first-use guides in all supported languages.

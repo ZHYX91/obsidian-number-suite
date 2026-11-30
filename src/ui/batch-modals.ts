@@ -14,6 +14,45 @@ export interface BatchPreview extends PreviewModalOptions {
   checkedCount: number;
 }
 
+export function confirmDiscardBatchRecovery(app: App, t: Translate, owner: AbortSignal, discard: () => Promise<void>): void {
+  if (!owner.aborted) new DiscardBatchRecoveryModal(app, t, owner, discard).open();
+}
+
+class DiscardBatchRecoveryModal extends Modal {
+  private closed = false;
+  private readonly abort = (): void => this.close();
+
+  constructor(app: App, private readonly t: Translate, private readonly owner: AbortSignal,
+    private readonly discard: () => Promise<void>) {
+    super(app);
+  }
+
+  override onOpen(): void {
+    if (this.owner.aborted) { this.close(); return; }
+    this.owner.addEventListener("abort", this.abort, { once: true });
+    applyModalDirection(this.modalEl, this.t);
+    this.titleEl.setText(this.t("command.batch.discardRecovery"));
+    this.contentEl.createEl("p", { text: this.t("batch.discardRecovery.description") });
+    const actions = this.contentEl.createDiv({ cls: "number-suite-batch-actions" });
+    const cancel = actions.createEl("button", { text: this.t("preview.cancel"), attr: { type: "button" } });
+    cancel.addEventListener("click", () => this.close());
+    actions.createEl("button", {
+      text: this.t("command.batch.discardRecovery"), cls: "mod-warning", attr: { type: "button" },
+    }).addEventListener("click", () => {
+      if (this.closed || this.owner.aborted) return;
+      this.close();
+      void this.discard();
+    });
+    cancel.focus();
+  }
+
+  override onClose(): void {
+    this.closed = true;
+    this.owner.removeEventListener("abort", this.abort);
+    this.contentEl.empty();
+  }
+}
+
 export class FolderScopeModal extends FuzzySuggestModal<BatchScope> {
   constructor(
     app: App,

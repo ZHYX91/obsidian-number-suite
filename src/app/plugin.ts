@@ -89,7 +89,8 @@ export default class NumberSuitePlugin extends Plugin {
       await this.saveData({ schemaVersion: PERSISTENCE_SCHEMA_VERSION, settings: snapshot });
     }, schedule);
     this.settings = this.settingsPersistence.initialSettings();
-    this.recoverySession = new RecoverySession(new RecoveryStore(this.app, this.manifest));
+    const recoveryStore = new RecoveryStore(this.app, this.manifest);
+    this.recoverySession = new RecoverySession(recoveryStore);
 
     this.displayController = new HeadingDisplayController(
       () => this.settings,
@@ -115,6 +116,7 @@ export default class NumberSuitePlugin extends Plugin {
           if (this.recoverySession == null) throw new Error("Recovery session is unavailable.");
           await this.recoverySession.save(snapshot);
         },
+        archiveLastBatch: (snapshot) => recoveryStore.archive(snapshot),
       },
     );
 
@@ -295,6 +297,15 @@ export default class NumberSuitePlugin extends Plugin {
         if (!checking && available) {
           void this.batchController?.undo(this.translate());
         }
+        return available;
+      },
+    });
+    this.addLocalizedCommand("command.batch.discardRecovery", {
+      id: "discard-pending-batch-recovery",
+      checkCallback: (checking) => {
+        const recovery = this.recoverySession;
+        const available = recovery == null || recovery.status() !== "loaded" || recovery.get()?.status === "pending";
+        if (!checking && available) void this.batchController?.discardPendingRecovery(this.translate());
         return available;
       },
     });

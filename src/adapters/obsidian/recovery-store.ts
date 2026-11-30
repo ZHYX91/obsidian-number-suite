@@ -3,14 +3,20 @@ import { normalizePath, type App, type PluginManifest } from "obsidian";
 import { InvalidBatchRecoveryError } from "../../application/recovery-session";
 import { sanitizeLastBatch, type LastBatchSnapshot } from "../../config/settings";
 
+function serialize(snapshot: LastBatchSnapshot): string {
+  return `${JSON.stringify(snapshot, null, 2)}\n`;
+}
+
 export class RecoveryStore {
+  private readonly directory: string;
   private readonly path: string;
   private readonly temporaryPath: string;
 
   constructor(private readonly app: App, manifest: PluginManifest) {
     if (manifest.dir == null) throw new Error("Number Suite plugin directory is unavailable.");
-    this.path = normalizePath(`${manifest.dir}/recovery.json`);
-    this.temporaryPath = normalizePath(`${manifest.dir}/recovery.pending.json`);
+    this.directory = normalizePath(manifest.dir);
+    this.path = normalizePath(`${this.directory}/recovery.json`);
+    this.temporaryPath = normalizePath(`${this.directory}/recovery.pending.json`);
   }
 
   async load(): Promise<LastBatchSnapshot | null> {
@@ -39,9 +45,17 @@ export class RecoveryStore {
       await this.removeIfPresent(this.path);
       return;
     }
-    await this.app.vault.adapter.write(this.temporaryPath, `${JSON.stringify(snapshot, null, 2)}\n`);
+    await this.app.vault.adapter.write(this.temporaryPath, serialize(snapshot));
     await this.removeIfPresent(this.path);
     await this.app.vault.adapter.rename(this.temporaryPath, this.path);
+  }
+
+  async archive(snapshot: LastBatchSnapshot): Promise<string> {
+    const path = normalizePath(`${this.directory}/recovery-discarded-${crypto.randomUUID()}.json`);
+    const source = serialize(snapshot);
+    await this.app.vault.adapter.write(path, source);
+    if (await this.app.vault.adapter.read(path) !== source) throw new Error("Could not verify the recovery archive.");
+    return path;
   }
 
   private async removeIfPresent(path: string): Promise<void> {

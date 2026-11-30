@@ -71,6 +71,21 @@ describe("RecoveryStore", () => {
     await expect(store.load()).resolves.toEqual(snapshot);
   });
 
+  it("writes independently readable recovery copies that survive clearing the active record", async () => {
+    const { files, store } = harness();
+    const pending: LastBatchSnapshot = { ...snapshot, status: "pending" };
+    await store.save(pending);
+    const first = await store.archive(pending);
+    const second = await store.archive(pending);
+    expect(first).toMatch(/^\.obsidian\/plugins\/number-suite\/recovery-discarded-[\da-f-]+\.json$/u);
+    expect(second).not.toBe(first);
+    await expect(store.load()).resolves.toEqual(pending);
+    await store.save(null);
+    await expect(store.load()).resolves.toBeNull();
+    expect(JSON.parse(files.get(first)!)).toEqual(pending);
+    expect(JSON.parse(files.get(second)!)).toEqual(pending);
+  });
+
   it("prefers the newer pending snapshot when an interrupted promotion leaves both files", async () => {
     const permanentPath = ".obsidian/plugins/number-suite/recovery.json";
     const pendingPath = ".obsidian/plugins/number-suite/recovery.pending.json";
