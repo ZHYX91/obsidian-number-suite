@@ -1,4 +1,5 @@
 import { getFrontMatterInfo, parseYaml } from "obsidian";
+import { CST, Parser } from "yaml";
 
 import {
   LEGACY_NOTE_OVERRIDE_KEYS,
@@ -9,29 +10,27 @@ import {
   type NotePropertyIssue,
 } from "./frontmatter";
 
-const KNOWN_KEYS = [NUMBER_SUITE_PROPERTY, ...LEGACY_NOTE_OVERRIDE_KEYS] as const;
-
-function escapePattern(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-}
-
-const knownKeyPattern = KNOWN_KEYS.map(escapePattern).join("|");
-const plainKey = new RegExp(`^(${knownKeyPattern})[ \\t]*:(?=[ \\t]|$)`, "u");
-const quotedKey = new RegExp(`^(["'])(${knownKeyPattern})\\1[ \\t]*:(?=[ \\t]|$)`, "u");
+const KNOWN_KEYS: ReadonlySet<string> = new Set([NUMBER_SUITE_PROPERTY, ...LEGACY_NOTE_OVERRIDE_KEYS]);
 
 export function notePropertySourceIssues(frontmatter: string): NotePropertyIssue[] {
+  // Obsidian still owns the parsed values. Inspect source nodes only to
+  // distinguish explicit top-level keys from nested keys and YAML merges.
+  const document = [...new Parser().parse(frontmatter)].find((token) => token.type === "document");
+  const root = document?.value;
+  if (root?.type !== "block-map" && (root?.type !== "flow-collection" || root.start.type !== "flow-map-start")) return [];
   const counts = new Map<string, number>();
   const issues: NotePropertyIssue[] = [];
-  for (const line of frontmatter.split(/\r\n|\r|\n/u)) {
-    const key = plainKey.exec(line)?.[1];
-    if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
-    const quoted = quotedKey.exec(line)?.[2];
-    if (quoted !== undefined) {
+  for (const { key } of root.items) {
+    const scalar = CST.resolveAsScalar(key);
+    if (scalar == null || !KNOWN_KEYS.has(scalar.value)) continue;
+    const name = scalar.value;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    if (scalar.type === "QUOTE_DOUBLE" || scalar.type === "QUOTE_SINGLE") {
       issues.push({
         code: "source-ambiguous",
         field: "all",
-        message: `Quoted Number Suite property key requires manual review: ${quoted}`,
-        details: { kind: "source-quoted-key", key: quoted },
+        message: `Quoted Number Suite property key requires manual review: ${name}`,
+        details: { kind: "source-quoted-key", key: name },
       });
     }
   }
@@ -57,7 +56,13 @@ function readProperties(source: string): { record: Record<string, unknown>; issu
       return empty ? { record: {}, issues: [] } : null;
     }
     if (Object.prototype.toString.call(value) !== "[object Object]") return null;
-    return { record: value as Record<string, unknown>, issues: notePropertySourceIssues(info.frontmatter) };
+    const record = value as Record<string, unknown>;
+    for (const key of KNOWN_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(record, key)) {
+        return { record, issues: notePropertySourceIssues(info.frontmatter) };
+      }
+    }
+    return { record, issues: [] };
   } catch {
     return null;
   }
