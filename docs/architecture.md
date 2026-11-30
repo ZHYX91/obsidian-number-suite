@@ -152,7 +152,11 @@ fallback; its right arrow shows the direct-child count when children exist; leav
 branch collapse. The view supports whole-document/selected-subtree scopes, 1/2/3/all depth presets,
 search traversal, empty-space panning, Ctrl/Cmd-wheel or two-finger pointer zoom, keyboard zoom/Fit,
 and toolbar Fit. Search may temporarily reveal ancestors of matches without changing structural
-counts. The browse mode consumes display plans. Explicit structure editing uses the shared immutable move planner and a guarded Editor transaction, without parent or heading-level changes.
+counts. The map and its move planner derive parentage from the same ATX and Setext sections.
+Only ATX headings appear as cards. Setext headings delimit the children of distinct parents even
+when the map draws them at the same visible depth. The one-step move buttons require an adjacent
+ATX heading with the same parent and level. Interior blocks keep their authored terminators. A move touching the end
+of the file retains the full gap between the blocks and the file’s original trailing whitespace and line endings.
 
 Each CodeMirror `EditorView` owns one `ViewPlugin` that confirms scanner candidates against the
 syntax tree, distinguishes Live Preview from Source Mode, and uses `Decoration.widget` and
@@ -278,4 +282,4 @@ do not replace isolated-vault host acceptance. Publication requires separate aut
 - Interoperability schema changes require a version bump and host-neutral plain-data results.
 - Changes to Chinese architecture, product, or UX sources synchronize English and pass docs checks.
 
-Heading Map, the native Outline, caption tooltips, and batch preflight read the displayed Markdown in Reading view. A native Outline move requires an editing pane whose current text still matches the plan; a hidden editor cannot own the transaction.
+Heading Map, the native Outline, caption tooltips, and batch preflight read the displayed Markdown in Reading view. Heading Map and native Outline moves check that the selected editor still belongs to a mounted editing pane for the original file, and that every open pane for that path displays the planned source. They then apply one bounded editor transaction.
