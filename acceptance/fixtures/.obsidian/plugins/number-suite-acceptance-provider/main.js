@@ -478,7 +478,7 @@ module.exports = class extends Plugin {
       await vault.createFolder(RECOVERY_FIXTURE_FOLDER);
       await vault.create(RECOVERY_FIXTURE_NOTES[0].path, RECOVERY_FIXTURE_NOTES[0].after);
       await vault.create(RECOVERY_FIXTURE_NOTES[1].path, RECOVERY_FIXTURE_NOTES[1].before);
-      await vault.create(`${RECOVERY_FIXTURE_FOLDER}/Control.md`, "# Unrelated batch control\n\nKeep this note unchanged.\n");
+      await vault.create(`${RECOVERY_FIXTURE_FOLDER}/Control.md`, "# Unrelated batch control\n\n## Writable heading\n\nKeep this note unchanged.\n");
       await assertReady();
       const source = JSON.stringify(snapshot, null, 2) + "\n";
       await adapter.write(LEGACY_RECOVERY_PATH, source);

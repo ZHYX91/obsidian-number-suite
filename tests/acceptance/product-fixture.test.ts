@@ -5,8 +5,10 @@ import { runInNewContext } from "node:vm";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { sanitizeLastBatch } from "../../src/config/settings";
+import { createSourcePlan } from "../../src/commands/transform-options";
+import { DEFAULT_SETTINGS, sanitizeLastBatch } from "../../src/config/settings";
 import { parseDocumentSemantics } from "../../src/core/document-semantics";
+import { planChangesSource } from "../../src/core/transform";
 
 const fixturePath = fileURLToPath(
   new URL("../../acceptance/fixtures/Number Suite.md", import.meta.url),
@@ -93,7 +95,11 @@ it("seeds only the durable recovery path and exact synthetic note states", async
   expect(seed).toBe(JSON.stringify(snapshot, null, 2) + "\n");
   expect(write.mock.calls).toEqual([[recoveryPath, seed]]);
   expect(folders).toEqual(new Set([fixtureRoot, `${fixtureRoot}/Unrelated`]));
-  expect(files.get(`${fixtureRoot}/Unrelated/Control.md`)).toContain("# Unrelated batch control");
+  const control = files.get(`${fixtureRoot}/Unrelated/Control.md`)!;
+  const controlWrite = createSourcePlan(control, "write", DEFAULT_SETTINGS);
+  expect(controlWrite.status).toBe("ready");
+  expect(controlWrite.plan).not.toBeNull();
+  expect(planChangesSource(controlWrite.plan!)).toBe(true);
   expect(new Map([...files].filter(([name]) => original.has(name)))).toEqual(original);
   await expect(provider.prepareLegacyPendingRecovery()).rejects.toThrow("no active recovery");
   expect(write).toHaveBeenCalledTimes(1);
