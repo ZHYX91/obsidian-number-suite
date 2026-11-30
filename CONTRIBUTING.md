@@ -43,7 +43,8 @@ configuration without disabling rules. If installation used `--ignore-scripts`, 
 
 Number Suite uses Obsidian's parser for Properties values. The pinned `yaml` package is used only to
 inspect explicit top-level Number Suite keys when Obsidian finds a relevant property. The browser
-build bundles the parser and preserves its ISC license in `main.js`.
+build bundles the parser and preserves its ISC license in `main.js`. When updating the package,
+review it for the browser runtime and update the approved version in `scripts/check-runtime.mjs`.
 
 ## Shared maintenance tool snapshots
 

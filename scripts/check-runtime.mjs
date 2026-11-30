@@ -23,7 +23,8 @@ assertRuntimeContract({
   currentNpmVersion: communityBuild ? packageJson.packageManager?.slice("npm@".length) : currentNpmVersion,
   packageJson,
 });
-if (Object.keys(packageJson.dependencies ?? {}).length !== 0) {
+const runtimeDependencies = packageJson.dependencies ?? {};
+if (Object.keys(runtimeDependencies).length !== 1 || runtimeDependencies.yaml !== "2.9.0") {
   throw new Error("Runtime dependencies must be reviewed and bundled intentionally.");
 }
 
