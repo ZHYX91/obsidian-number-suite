@@ -6,6 +6,22 @@ const MAX_OBSERVATION_BYTES = 512 * 1024;
 const NOTE_FIXTURE = "Link metadata boundaries.md";
 const NOTE_FIXTURE_SHA256 = "7d35e228f047b6bbdc7f8324a20d8ce4a47f272536b6db3e4886d03cb92d9d83";
 const NOTE_RENDERING_STAGES = ["initial", "reloaded", "caret", "mode-reset"];
+const RECOVERY_FIXTURE_ROOT = "Pending Recovery Fixture";
+const RECOVERY_FIXTURE_FOLDER = `${RECOVERY_FIXTURE_ROOT}/Unrelated`;
+const RECOVERY_FIXTURE_NOTES = [
+  {
+    path: `${RECOVERY_FIXTURE_ROOT}/Recovery A.md`,
+    before: "# Recovery A\n\nKeep fixture A body.\n",
+    after: "# 1. Recovery A\n\nKeep fixture A body.\n",
+  },
+  {
+    path: `${RECOVERY_FIXTURE_ROOT}/Recovery B.md`,
+    before: "# Recovery B\n\nKeep fixture B body.\n",
+    after: "# 1. Recovery B\n\nKeep fixture B body.\n",
+  },
+];
+const LEGACY_RECOVERY_PATH = ".obsidian/plugins/number-suite/recovery.json";
+const TEMPORARY_RECOVERY_PATH = ".obsidian/plugins/number-suite/recovery.pending.json";
 const renderingIdentities = new WeakMap();
 let nextRenderingIdentity = 1;
 
@@ -294,6 +310,11 @@ module.exports = class extends Plugin {
         },
       });
     }
+    this.addCommand({
+      id: "prepare-legacy-pending-recovery",
+      name: "Prepare legacy pending batch recovery fixture",
+      callback: () => this.prepareLegacyPendingRecovery().catch((error) => new Notice(String(error))),
+    });
     // Explicit synthetic input preparation only; no product actions or verdicts.
     this.addCommand({
       id: "prepare-audit-roman-range-and-recovery",
@@ -418,6 +439,56 @@ module.exports = class extends Plugin {
         new Notice("Next preview apply will wait 20 seconds (acceptance fixture)");
       },
     });
+  }
+
+  async prepareLegacyPendingRecovery() {
+    if (this.preparingLegacyRecovery) throw new Error("Recovery fixture preparation is already running");
+    this.preparingLegacyRecovery = true;
+    try {
+      const vault = this.app.vault;
+      const { adapter } = vault;
+      const assertReady = async () => {
+        const marker = JSON.parse(await adapter.read(".obsidian-acceptance/marker.json"));
+        if (vault.configDir !== ".obsidian" || marker?.kind !== "obsidian-plugin-acceptance-vault"
+          || marker.schemaVersion !== 3 || marker.pluginId !== "number-suite" || marker.state !== "runtime-ready"
+          || !marker.runtimeReadiness?.expectedPlugins?.some(({ id }) => id === "number-suite")) {
+          throw new Error("An active isolated Number Suite acceptance Vault is required");
+        }
+        const enabled = JSON.parse(await adapter.read(".obsidian/community-plugins.json"));
+        if (!Array.isArray(enabled) || !enabled.includes("number-suite-acceptance-provider")
+          || enabled.includes("number-suite")) {
+          throw new Error("Disable Number Suite in Community plugins and keep its acceptance provider enabled");
+        }
+        if (!await adapter.exists(".obsidian/plugins/number-suite/manifest.json")
+          || await adapter.exists(LEGACY_RECOVERY_PATH) || await adapter.exists(TEMPORARY_RECOVERY_PATH)) {
+          throw new Error("The installed candidate must have no active recovery files");
+        }
+      };
+      await assertReady();
+      if (await adapter.exists(RECOVERY_FIXTURE_ROOT)) {
+        throw new Error("Recovery fixture already exists. Use a fresh disposable Vault");
+      }
+      const files = await Promise.all(RECOVERY_FIXTURE_NOTES.map(async ({ path, before, after }) => ({
+        path,
+        before,
+        afterHash: `sha256:${await sha256(new TextEncoder().encode(after), globalThis)}`,
+      })));
+      const snapshot = { createdAt: "2026-01-01T00:00:00.000Z", operation: "write", status: "pending", files };
+      await vault.createFolder(RECOVERY_FIXTURE_ROOT);
+      await vault.createFolder(RECOVERY_FIXTURE_FOLDER);
+      await vault.create(RECOVERY_FIXTURE_NOTES[0].path, RECOVERY_FIXTURE_NOTES[0].after);
+      await vault.create(RECOVERY_FIXTURE_NOTES[1].path, RECOVERY_FIXTURE_NOTES[1].before);
+      await vault.create(`${RECOVERY_FIXTURE_FOLDER}/Control.md`, "# Unrelated batch control\n\n## Writable heading\n\nKeep this note unchanged.\n");
+      await assertReady();
+      const source = JSON.stringify(snapshot, null, 2) + "\n";
+      await adapter.write(LEGACY_RECOVERY_PATH, source);
+      if (await adapter.read(LEGACY_RECOVERY_PATH) !== source) {
+        throw new Error("The legacy recovery seed did not read back exactly");
+      }
+      new Notice("Legacy pending recovery fixture ready. Re-enable Number Suite through Community plugins.");
+    } finally {
+      this.preparingLegacyRecovery = false;
+    }
   }
 
   onunload() {

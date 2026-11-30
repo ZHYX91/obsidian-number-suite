@@ -768,6 +768,48 @@
       ]
     },
     {
+      "id": "legacy-pending-recovery",
+      "title": "Restore a persisted pending batch and refuse divergent note contents",
+      "surfaces": [
+        "desktop"
+      ],
+      "requiredCapabilities": {
+        "desktop": []
+      },
+      "steps": [
+        "In a fresh isolated Vault, disable Number Suite in Community plugins and wait for its commands to disappear. Keep the acceptance provider enabled. Close Settings and run Prepare legacy pending batch recovery fixture. Re-enable Number Suite only after the provider reports successful preparation.",
+        "Record Source mode for Pending Recovery Fixture/Recovery A.md, Recovery B.md, and Unrelated/Control.md under the same folder. A starts with its numbered heading and B starts with its unnumbered heading. Both notes include a body that must survive.",
+        "Run Process a folder or the entire vault, target only Pending Recovery Fixture/Unrelated, and choose Write missing numbers. Verify the preview shows a change to the H2 in Control.md, then attempt to apply it. Observe the pending-recovery refusal and verify Control.md does not change.",
+        "Run Discard pending batch recovery and cancel its confirmation. Repeat the unrelated batch and verify it is still blocked.",
+        "In Source mode append a separate line with the text External edit to Recovery B.md and let Obsidian save it. Run Undo the most recent batch. Confirm the conflict notice, the unchanged numbered heading in A, and the retained external edit in B. Undo only the manual edit, then confirm the original B contents are saved.",
+        "Run Undo the most recent batch again. Verify A and B now have their original unnumbered headings and exact bodies. After normal close, use the original owner's output manifest to verify both note bytes, unchanged Control.md, and absence of recovery.json and recovery.pending.json for Number Suite."
+      ],
+      "expected": [
+        "The legacy recovery.json is loaded on re-enable. Cancel keeps the record active and prevents new unrelated batch writes.",
+        "Divergent B blocks the whole undo before A is restored. Once B is back at its original text, actual Undo restores A without changing B or the unrelated note and clears the active recovery.",
+        "The provider seeds a persisted state. This scenario measures host recovery from that state."
+      ]
+    },
+    {
+      "id": "legacy-pending-recovery-archive",
+      "title": "Explicitly archive a persisted pending batch on Android",
+      "surfaces": [
+        "android-emulator"
+      ],
+      "requiredCapabilities": {
+        "android-emulator": []
+      },
+      "steps": [
+        "In a fresh isolated Vault, disable Number Suite in Community plugins and wait for its commands to disappear. Keep the acceptance provider enabled. Run Prepare legacy pending batch recovery fixture from the command palette. After the ready notice, re-enable Number Suite in Settings.",
+        "From the command palette run Discard pending batch recovery and cancel. Run the same command again. Confirm the archive operation this time and observe the notices for the saved archive and cleared pending recovery.",
+        "Open the two recovery notes and the unrelated control in Source mode. A must still show its numbered heading and B its unnumbered heading. Their complete content must remain as prepared. After normal close, verify the original owner's output manifest has exactly one new Number Suite recovery-discarded-*.json with the SHA-256 of the prepared legacy record and no active recovery.json or recovery.pending.json. Retain only the three synthetic note paths as product evidence."
+      ],
+      "expected": [
+        "Cancel leaves the pending recovery available. Explicit confirmation archives its exact prepared content and clears the active recovery without undoing any note changes.",
+        "The provider seeds a persisted state. This scenario measures the real confirmation, archive and clearing behavior."
+      ]
+    },
+    {
       "id": "literal-ownership-and-lifecycle",
       "title": "Literal semantics, caption table ownership and reload boundaries",
       "surfaces": [
