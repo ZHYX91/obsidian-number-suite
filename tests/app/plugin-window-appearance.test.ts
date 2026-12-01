@@ -30,6 +30,7 @@ it("applies the saved appearance to existing and newly opened windows and clears
     vault: { on: vi.fn() },
     metadataCache: { on: vi.fn() },
     workspace: {
+      containerEl: document.body,
       onLayoutReady: vi.fn(),
       getLeavesOfType: () => [],
       iterateAllLeaves: (visit: (leaf: { view: { containerEl: HTMLElement } }) => void) => {
