@@ -97,6 +97,35 @@ beforeEach(() => {
 });
 
 describe("stable cross-reference context menu", () => {
+  it("does not create an ID after a same-note Reading View changes during preview", async () => {
+    const source = "Figure: Miao";
+    const info = fileInfo();
+    const editor = createEditor(source, 8);
+    let peerSource = source;
+    const view = Object.assign(new MarkdownView(null as never), {
+      file: info.file, editor: editor.editor, getMode: () => "source", containerEl: { isConnected: true },
+    });
+    const peer = Object.assign(new MarkdownView(null as never), {
+      file: info.file, getViewData: () => peerSource, getMode: () => "preview", containerEl: { isConnected: true },
+    });
+    const app = {
+      vault: { getAbstractFileByPath: () => info.file },
+      workspace: { getLeavesOfType: () => [{ view }, { view: peer }] },
+    } as unknown as App;
+    const menu = createMenu();
+    addStableReferenceContextMenuItemImpl(app, menu.menu, editor.editor, view, translate);
+    menu.click?.();
+    expect(modal.options).not.toBeNull();
+    peerSource = `${source}\nUpdated elsewhere`;
+
+    await modal.options?.onConfirm(null);
+
+    expect(editor.transactions).toEqual([]);
+    expect(editor.getValue()).toBe(source);
+    expect(clipboard).not.toHaveBeenCalled();
+    expect(notices()).toEqual(["notice.stalePreview"]);
+  });
+
   it.each([false, true])("copies with the invoking window's clipboard when the target has an ID=%s", async (hasId) => {
     const writeText = vi.fn(async () => {});
     const owner = { navigator: { clipboard: { writeText } } } as unknown as Window;
