@@ -184,12 +184,19 @@ function nativeWikiHeadingLinks(snapshot: SemanticSnapshot, isSameFile?: (filePa
   readonly kind: "title";
 }> {
   const result: Array<{ line: number; from: number; to: number; target: string; alias: string | null; kind: "title" }> = [];
-  const pattern = /(?<![@![])\[\[([^#\]\n|]*)#([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/gu;
+  const pattern = /\[\[([^#\]\n|]*)#([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/gu;
   for (const line of snapshot.lines) {
     if (!line.available) continue;
     const masked = maskInlineProtectedSyntax(line.inlineMaskedText ?? line.commentMaskedText);
-    for (const match of masked.matchAll(pattern)) {
-      if (match.index == null || isMarkdownSourceEscaped(line.text, match.index)) continue;
+    pattern.lastIndex = 0;
+    for (let match = pattern.exec(masked); match !== null; match = pattern.exec(masked)) {
+      if ("@![".includes(masked[match.index - 1] ?? "\0")) {
+        // Keep searching inside a rejected outer link, just as the original
+        // prefix assertion did, without unsupported mobile lookbehind syntax.
+        pattern.lastIndex = match.index + 1;
+        continue;
+      }
+      if (isMarkdownSourceEscaped(line.text, match.index)) continue;
       const filePart = match[1]?.trim() ?? "";
       if (filePart !== "" && isSameFile?.(filePart) !== true) continue;
       const target = match[2]?.trim();

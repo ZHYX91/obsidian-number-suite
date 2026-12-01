@@ -24,7 +24,7 @@ assertRuntimeContract({
   packageJson,
 });
 const runtimeDependencies = packageJson.dependencies ?? {};
-if (Object.keys(runtimeDependencies).length !== 1 || runtimeDependencies.yaml !== "2.9.0") {
+if (Object.keys(runtimeDependencies).length !== 1 || runtimeDependencies.yaml !== "2.9.1") {
   throw new Error("Runtime dependencies must be reviewed and bundled intentionally.");
 }
 
