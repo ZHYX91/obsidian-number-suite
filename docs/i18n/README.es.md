@@ -11,7 +11,7 @@ Esta es una **guía breve** para las tareas habituales. La sintaxis avanzada de 
 
 Requiere Obsidian 1.12.7 o posterior en escritorio o Android. El comportamiento en iOS aún no está verificado.
 
-1. Busca Number Suite en Ajustes → Complementos de la comunidad → Explorar, instálalo y actívalo.
+1. Busca Number Suite en Ajustes → Complementos comunitarios → Buscar, instálalo y actívalo.
 2. Para instalarlo manualmente, descarga el ZIP de la versión en [GitHub Releases](https://github.com/ZHYX91/obsidian-number-suite/releases) y coloca la carpeta extraída `number-suite` en `.obsidian/plugins/`. También puedes copiar `main.js`, `manifest.json` y `styles.css` de la misma versión a `.obsidian/plugins/number-suite/`.
 3. Recarga Obsidian y activa el complemento. No mezcles archivos de versiones distintas.
 
