@@ -119,7 +119,7 @@ function fixture(testCase: CarrierCase, ownerDocument = document): {
   const file = markdownView.file;
   const app = {
     vault: { getAbstractFileByPath: (path: string) => path === "note.md" ? file : null },
-    workspace: {
+    workspace: { containerEl: document.body,
       iterateAllLeaves: (callback: (leaf: { view: MarkdownView }) => void) => {
         callback({ view: markdownView });
       },
