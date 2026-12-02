@@ -4,7 +4,7 @@ language: zh-CN
 source_language: zh-CN
 translation_status: source
 status: stable
-last_synced: 2026-11-29
+last_synced: 2026-12-02
 ---
 
 # Number Suite — 架构
@@ -47,7 +47,7 @@ Number Suite H7-H9 仍作为块边界。共享保护区分顶层声明与普通�
 
 根级缩进代码使用解析器的真实 CodeBlock 边界，脚注与语义引用共享此判断，不按四空格或 Tab 直接屏蔽合法段落续行。根围栏和 HTML 继续经过共享状态机，以保留 Obsidian 注释规则以及 Code 题注所需的真实围栏起始边界 `fenceOpening`。
 
-笔记 Properties 保存的每次尝试都捕获原 TFile 与当时路径，在调用 FileManager 前和实际 frontmatter 回调内复核 Vault 注册身份及路径。删除、同路径替换或等待中的改名会保留未保存草稿并报告错误，不修改替换文件。原对象在新尝试前完成的正常改名，以及切换/关闭控制面板后的合法待保存操作，不因此失效。
+笔记 Properties 保存的每次尝试都捕获原 TFile 与当时路径，在调用 Vault.process 前和原子文本回调内复核 Vault 注册身份及路径。回调在改写前重新检查实际 YAML 源和插件字段原值。仅语法变化也可能使源不再安全，例如给插件键加引号但保持原值。保存继续使用 Obsidian 的 YAML 解析及格式化，并原样保留正文。删除、同路径替换、等待中的改名或不安全的源会保留未保存草稿并报告错误。原对象在新尝试前完成的正常改名，以及切换/关闭控制面板后的合法待保存操作，不因此失效。
 
 `numbering-engine.ts` 管理 H1–H9 计数、起始编号、按原文顺序独立计算的全篇及父标题内跳过节数、计数器重置、
 空模板结构语义、排除和跨级策略。`frontmatter.ts` 把单一 `number-suite` 指令列表与只读兼容的

@@ -1,4 +1,4 @@
-import { getFrontMatterInfo, parseYaml } from "obsidian";
+import { getFrontMatterInfo, parseYaml, stringifyYaml, type FrontMatterInfo } from "obsidian";
 import { CST, Parser } from "yaml";
 
 import {
@@ -45,9 +45,9 @@ export function notePropertySourceIssues(frontmatter: string): NotePropertyIssue
   return issues;
 }
 
-function readProperties(source: string): { record: Record<string, unknown>; issues: NotePropertyIssue[] } | null {
+function readProperties(source: string, bounds?: FrontMatterInfo): { record: Record<string, unknown>; issues: NotePropertyIssue[] } | null {
   try {
-    const info = getFrontMatterInfo(source);
+    const info = bounds ?? getFrontMatterInfo(source);
     if (!info.exists) return { record: {}, issues: [] };
     const value: unknown = parseYaml(info.frontmatter);
     if (value == null) {
@@ -76,4 +76,21 @@ export function parseNoteOverridesFromSource(source: string): NoteOverrides | nu
 export function parseFrontmatterRecordFromSource(source: string): Record<string, unknown> | null {
   const properties = readProperties(source);
   return properties?.issues.length === 0 ? properties.record : null;
+}
+
+/** Use the host's YAML formatter, but check the source within the caller's atomic write. */
+export function updateNotePropertySource(source: string, update: (record: Record<string, unknown>) => void): string {
+  const info = getFrontMatterInfo(source);
+  const properties = readProperties(source, info);
+  if (properties == null || properties.issues.length > 0) {
+    throw new Error("Number Suite note Properties are no longer safe to edit.");
+  }
+  update(properties.record);
+  if (Object.keys(properties.record).length === 0) {
+    return info.exists ? source.slice(info.contentStart) : source;
+  }
+  const frontmatter = stringifyYaml(properties.record);
+  return info.exists
+    ? source.slice(0, info.from) + frontmatter + source.slice(info.to)
+    : `---\n${frontmatter}---\n${source}`;
 }
