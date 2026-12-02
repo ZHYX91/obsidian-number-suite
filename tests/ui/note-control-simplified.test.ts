@@ -101,6 +101,37 @@ describe("simplified current-note controls", () => {
     expect(host.querySelector(".number-suite-note-control-header p")).toBeNull();
     expect(host.querySelector(".number-suite-note-control-header h3")?.getAttribute("title")).toBe("demo.md");
   });
+  it("leaves modified and already handled tab navigation to Obsidian", () => {
+    const { host } = render();
+    document.body.appendChild(host);
+    const display = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
+    const edit = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="false"]')!;
+    display.focus();
+
+    for (const init of [
+      { key: "ArrowLeft", altKey: true }, { key: "ArrowRight", ctrlKey: true },
+      { key: "End", metaKey: true }, { key: "End", shiftKey: true },
+    ]) {
+      const event = new KeyboardEvent("keydown", { ...init, cancelable: true });
+      display.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(display);
+      expect(display.getAttribute("aria-selected")).toBe("true");
+    }
+
+    const handled = new KeyboardEvent("keydown", { key: "End", cancelable: true });
+    handled.preventDefault();
+    display.dispatchEvent(handled);
+    expect(document.activeElement).toBe(display);
+    expect(display.getAttribute("aria-selected")).toBe("true");
+
+    const next = new KeyboardEvent("keydown", { key: "ArrowRight", cancelable: true });
+    display.dispatchEvent(next);
+    expect(next.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(edit);
+    expect(edit.getAttribute("aria-selected")).toBe("true");
+  });
+
   it("maps stored-number Show to conceal off and supports multiple explicit level rules", () => {
     const { host, internal } = render();
     const stored = host.querySelectorAll("select")[1]!;

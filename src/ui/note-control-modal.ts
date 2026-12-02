@@ -118,6 +118,7 @@ export class NoteControlPane {
       });
       button.addEventListener("click", () => this.selectTab(tab));
       button.addEventListener("keydown", (event) => {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const target = event.key === "Home" ? "display" : event.key === "End" ? "edit"
           : event.key === "ArrowLeft" || event.key === "ArrowRight" ? (tab === "display" ? "edit" : "display") : null;
         if (target == null) return;
