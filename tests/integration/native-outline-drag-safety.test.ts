@@ -19,10 +19,11 @@ vi.mock("obsidian", async (original) => ({
 import { ItemView, MarkdownView, Notice, TFile } from "obsidian";
 import { DEFAULT_SETTINGS } from "../../src/config/settings";
 import { createTranslator } from "../../src/config/i18n";
+import * as planner from "../../src/application/heading-map-reorder";
 import { NativeOutlineEnhancer } from "../../src/integration/native-outline";
 import type { ExtraOutlineHeading } from "../../src/integration/native-outline-projection";
 
-afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); document.body.replaceChildren(); });
 
 const source = "# Chapter\n####### First\nbody A\nFigure: Picture\n######## Child\nchild body\n####### Second\nbody B\n";
 function setup(configured = DEFAULT_SETTINGS) {
@@ -44,19 +45,24 @@ function setup(configured = DEFAULT_SETTINGS) {
   const markdown = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, { file, editor });
   let markdownViews: MarkdownView[] = [markdown];
   let openFile = async () => { markdownViews = [markdown]; };
+  const leafFor = (value: ItemView | MarkdownView): WorkspaceLeaf => {
+    if (value.leaf == null) Object.assign(value, { leaf: { view: value } });
+    return value.leaf;
+  };
   const plugin = { app: {
     workspace: {
-      getLeavesOfType: (type: string) => (type === "outline" ? [view] : markdownViews).map((value) => ({ view: value })),
-      getLeaf: () => ({ view: markdown, openFile: () => openFile() }) as unknown as WorkspaceLeaf,
+      getLeavesOfType: (type: string) => (type === "outline" ? [view] : markdownViews).map(leafFor),
+      getLeaf: () => Object.assign(leafFor(markdown), { openFile: () => openFile() }),
     },
     vault: { getAbstractFileByPath: () => registeredFile },
   } };
   const enhancer = new NativeOutlineEnhancer(plugin as never, () => configured, undefined, undefined, createTranslator("zh"));
   enhancer.refresh();
   const runtime = enhancer as unknown as {
-    sources: Map<string, string>; observed: Map<ItemView, unknown>; decorate(entry: unknown): void;
+    observed: Map<ItemView, unknown>; decorate(entry: unknown): void;
+    receiveSource(path: string, source: string): boolean;
   };
-  runtime.sources.set("Note.md", source);
+  runtime.receiveSource("Note.md", source);
   const headings = (view as unknown as { getHeadings(): ExtraOutlineHeading[] }).getHeadings();
   const rows = headings.map((heading) => {
     const treeItem = document.createElement("div"); treeItem.className = "tree-item";
@@ -113,6 +119,39 @@ describe("native Outline section gestures", () => {
     ])).toEqual([["Second", 1], ["First", 3], ["Child", 6]]);
     h.enhancer.stop();
   });
+  it("plans each repeated pointer target once, including invalid moves, and clears stale markers", () => {
+    const h = setup();
+    const plan = vi.spyOn(planner, "planSameParentHeadingMove");
+    const start = h.row(1), other = h.row(6), child = h.row(4);
+    const hover = (row: HTMLElement, y = 1) => drag(row, "dragover", y);
+    drag(start, "dragstart");
+    for (let i = 0; i < 20; i++) hover(other);
+    expect(plan).toHaveBeenCalledTimes(1);
+    expect(other.classList.contains("number-suite-outline-drop-after")).toBe(true);
+    for (let i = 0; i < 20; i++) hover(child);
+    expect(plan).toHaveBeenCalledTimes(2);
+    expect(other.classList.contains("number-suite-outline-drop-after")).toBe(false);
+    hover(other);
+    expect(plan).toHaveBeenCalledTimes(3);
+    hover(other, -1);
+    expect(plan).toHaveBeenCalledTimes(4);
+    expect(other.classList.contains("number-suite-outline-drop-after")).toBe(false);
+    hover(other);
+    hover(h.row(0)); // Outside the extended-heading targets.
+    expect(other.classList.contains("number-suite-outline-drop-after")).toBe(false);
+    hover(other);
+    document.dispatchEvent(new Event("pointercancel"));
+    expect(other.classList.contains("number-suite-outline-drop-after")).toBe(false);
+    expect(h.transaction).not.toHaveBeenCalled();
+    drag(start, "dragstart");
+    hover(other);
+    h.runtime.receiveSource("Note.md", source + "external edit");
+    expect(other.classList.contains("number-suite-outline-drop-after")).toBe(false);
+    drag(other, "drop");
+    expect(h.transaction).not.toHaveBeenCalled();
+    h.enhancer.stop();
+  });
+
   it("does not write a drag plan to the editor after its pane switches to Reading view", () => {
     const h = setup();
     drag(h.row(1), "dragstart"); drag(h.row(6), "dragover");
@@ -123,19 +162,19 @@ describe("native Outline section gestures", () => {
     expect(notices[notices.length - 1]).toBe(createTranslator("zh")("notice.editModeRequired"));
     h.enhancer.stop();
   });
-  it("does not move headings if another pane acquires different text while its source editor opens", async () => {
+  it.each([true, false])("rechecks newly opened panes before moving headings (matching: %s)", async (matching) => {
     const h = setup();
     h.setMarkdownViews([]);
     const reading = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
-      file: h.markdown.file, getMode: () => "preview", getViewData: () => source + "new text in another pane",
+      file: h.markdown.file, getMode: () => "preview", getViewData: () => matching ? source : source + "new text in another pane",
     });
     h.setOpenFile(async () => { h.setMarkdownViews([h.markdown, reading]); });
 
     drag(h.row(1), "dragstart"); drag(h.row(6), "dragover"); drag(h.row(6), "drop");
     await Promise.resolve();
 
-    expect(h.transaction).not.toHaveBeenCalled();
-    expect(h.editor.getValue()).toBe(source);
+    expect(h.transaction).toHaveBeenCalledTimes(matching ? 1 : 0);
+    if (!matching) expect(h.editor.getValue()).toBe(source);
     h.enhancer.stop();
   });
   it("rejects a stale editor even if the Outline snapshot has not refreshed", () => {
@@ -146,7 +185,7 @@ describe("native Outline section gestures", () => {
   it("rejects a changed projection source and a descendant destination", () => {
     const h = setup(); drag(h.row(1), "dragstart"); drag(h.row(4), "drop");
     expect(h.transaction).not.toHaveBeenCalled();
-    drag(h.row(1), "dragstart"); h.runtime.sources.set("Note.md", source + "edit"); drag(h.row(6), "drop");
+    drag(h.row(1), "dragstart"); h.runtime.receiveSource("Note.md", source + "edit"); drag(h.row(6), "drop");
     expect(h.transaction).not.toHaveBeenCalled(); h.enhancer.stop();
   });
   it("retains host H1-H6 gestures using the original host headings during the move", () => {
@@ -174,7 +213,7 @@ describe("native Outline section gestures", () => {
   });
   it("decorates native heading numbers when the host omits the authored block ID", () => {
     const h = setup({ ...DEFAULT_SETTINGS, showVirtualNumbers: true, selectedSchemeId: "hierarchical" });
-    h.runtime.sources.set("Note.md", source.replace("# Chapter\n", "# Chapter ^chapter\n"));
+    h.runtime.receiveSource("Note.md", source.replace("# Chapter\n", "# Chapter ^chapter\n"));
     (h.view as unknown as { getHeadings(): HeadingCache[] }).getHeadings();
     h.runtime.decorate(h.runtime.observed.get(h.view));
     expect(h.row(0).querySelector(".number-suite-native-outline-number")?.textContent).toBe("1");

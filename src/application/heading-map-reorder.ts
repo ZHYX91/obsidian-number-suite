@@ -1,10 +1,9 @@
-import { parseAtxHeadings } from "../core/heading-parser";
-import { scanMarkdownProtectedLines } from "../core/markdown-protection";
+import { parseHeadingSections } from "./heading-sections";
 
-/** A single bounded editor change; the caller must compare expectedSource again before committing. */
 export type HeadingMovePlacement = "before" | "after" | "inside";
 
-export interface SameParentHeadingMove {
+/** A single bounded editor change; the caller must compare expectedSource again before committing. */
+export interface HeadingMovePlan {
   readonly expectedSource: string;
   readonly from: number;
   readonly to: number;
@@ -24,19 +23,9 @@ export function planSameParentHeadingMove(
   movingLine: number,
   targetLine: number,
   placement: "before" | "after",
-): SameParentHeadingMove | null {
-  const move = assessSameParentHeadingMove(source, movingLine, targetLine, placement);
+): HeadingMovePlan | null {
+  const move = assessHeadingMove(source, movingLine, targetLine, placement, false);
   return move === "unchanged" ? null : move;
-}
-
-/** A refused structural change needs feedback; an unchanged drop can stay quiet. */
-export function assessSameParentHeadingMove(
-  source: string,
-  movingLine: number,
-  targetLine: number,
-  placement: "before" | "after",
-): SameParentHeadingMove | "unchanged" | null {
-  return assessHeadingMove(source, movingLine, targetLine, placement, false);
 }
 
 export function assessHeadingMove(
@@ -45,48 +34,37 @@ export function assessHeadingMove(
   targetLine: number,
   placement: HeadingMovePlacement,
   allowReparenting: boolean,
-): SameParentHeadingMove | "unchanged" | null {
+): HeadingMovePlan | "unchanged" | null {
   if (placement === "inside" && !allowReparenting) return null;
   if (movingLine === targetLine) return "unchanged";
-  const lines = scanMarkdownProtectedLines(source);
-  const atx = parseAtxHeadings(source, lines);
-  if (!atx.some((heading) => heading.line === movingLine) || !atx.some((heading) => heading.line === targetLine)) return null;
-  // Setext headings are not movable cards. They still define parents and the
-  // end of the preceding section, including the blank line that starts the title.
-  const setext = lines.flatMap((line) => {
-    if (line.setextLevel == null) return [];
-    let boundary = line.number;
-    while (boundary > 0 && lines[boundary - 1]!.text.trim() === "") boundary -= 1;
-    return [{ level: line.setextLevel, line: line.number, lineFrom: lines[boundary]!.from }];
-  });
-  const headings = [...atx, ...setext].sort((a, b) => a.line - b.line);
-  const parents = headingParents(headings);
-  const movingIndex = headings.findIndex((heading) => heading.line === movingLine);
-  const targetIndex = headings.findIndex((heading) => heading.line === targetLine);
-  const moving = headings[movingIndex]!;
-  const target = headings[targetIndex]!;
-  const destinationParent = placement === "inside" ? targetIndex : parents[targetIndex]!;
-  const changesParent = parents[movingIndex] !== destinationParent;
+  const { atx, sections } = parseHeadingSections(source);
+  const movingIndex = sections.findIndex((section) => section.line === movingLine);
+  const targetIndex = sections.findIndex((section) => section.line === targetLine);
+  const moving = sections[movingIndex];
+  const target = sections[targetIndex];
+  if (moving?.atx == null || target?.atx == null) return null;
+  const destinationParent = placement === "inside" ? target : target.parent;
+  const changesParent = moving.parent !== destinationParent;
   if (changesParent && !allowReparenting) return null;
   const level = placement === "inside" ? target.level + 1 : target.level;
   if (!changesParent && placement !== "inside" && moving.level !== level) return null;
   const levelDelta = changesParent ? level - moving.level : 0;
 
   const sectionEnd = (index: number): number => {
-    const level = headings[index]!.level;
-    for (let next = index + 1; next < headings.length; next += 1) {
-      if (headings[next]!.level <= level) return headings[next]!.lineFrom;
+    const level = sections[index]!.level;
+    for (let next = index + 1; next < sections.length; next += 1) {
+      if (sections[next]!.level <= level) return sections[next]!.sectionFrom;
     }
     return source.length;
   };
-  const movingFrom = moving.lineFrom;
+  const movingFrom = moving.sectionFrom;
   const movingTo = sectionEnd(movingIndex);
   const targetAt = placement === "before"
-    ? headings[targetIndex]!.lineFrom
+    ? target.sectionFrom
     : sectionEnd(targetIndex);
-  if (target.lineFrom > movingFrom && target.lineFrom < movingTo) return null;
+  if (target.headingFrom > movingFrom && target.headingFrom < movingTo) return null;
   if (targetAt > movingFrom && targetAt < movingTo) return null;
-  if (levelDelta !== 0 && setext.some((heading) => heading.lineFrom >= movingFrom && heading.lineFrom < movingTo)) return null;
+  if (levelDelta !== 0 && sections.some((section) => section.atx == null && section.headingFrom >= movingFrom && section.headingFrom < movingTo)) return null;
   const edits = atx.flatMap((heading) => {
     if (levelDelta === 0 || heading.lineFrom < movingFrom || heading.lineFrom >= movingTo) return [];
     return [{ from: heading.markerFrom, length: heading.level, level: heading.level + levelDelta }];
@@ -101,21 +79,22 @@ export function assessHeadingMove(
   const before = source.slice(from, pivot);
   const after = source.slice(pivot, to);
   const rotates = targetAt !== movingFrom && targetAt !== movingTo;
+  // Interior blocks keep their own terminators (for example the blank line
+  // that closes a raw HTML block). At EOF the file suffix belongs to the
+  // document: keep it there and retain the entire gap between the two blocks.
   let replacement = rotates ? after + before : source.slice(from, to);
-  let transferredEolLength = 0;
-  // At EOF, the final section may lack an EOL. Move its predecessor's
-  // line-ending to the new boundary, so headings never concatenate and the
-  // document retains its original final-newline state (also for CRLF).
-  if (rotates && !/[\r\n]$/u.test(after)) {
-    const terminal = /(\r\n|\r|\n)$/u.exec(before)?.[0];
-    if (terminal == null) return null;
-    transferredEolLength = terminal.length;
-    replacement = after + terminal + before.slice(0, -terminal.length);
+  let beforeShift = after.length;
+  if (rotates && to === source.length) {
+    const leftEnd = separatorStart(before);
+    const rightEnd = separatorStart(after);
+    const gap = before.slice(leftEnd);
+    if (gap.length === 0) return null;
+    replacement = after.slice(0, rightEnd) + gap + before.slice(0, leftEnd) + after.slice(rightEnd);
+    beforeShift = rightEnd + gap.length;
   }
   const rotatedOffset = (offset: number): number => {
     if (!rotates || offset < from || offset >= to) return offset;
-    if (offset >= pivot) return offset - before.length;
-    return offset + after.length + transferredEolLength;
+    return offset >= pivot ? offset - before.length : offset + beforeShift;
   };
   // All marker edits belong to one moved interval and keep their relative order.
   const updatedMarkers = edits.map((edit) => ({ ...edit, from: rotatedOffset(edit.from) }));
@@ -134,18 +113,9 @@ export function assessHeadingMove(
   if (replacement === original) return "unchanged";
   // Reparse both joins and verify identity, heading levels, and parentage.
   const result = source.slice(0, from) + replacement + source.slice(to);
-  const resultLines = scanMarkdownProtectedLines(result);
-  const resultAtx = new Map(parseAtxHeadings(result, resultLines).map((heading) => [heading.lineFrom, heading]));
-  const resultSetext = new Map(resultLines.flatMap((line) =>
-    line.setextLevel == null ? [] : [[line.from, line.setextLevel] as const]));
-  if (resultAtx.size !== atx.length || resultSetext.size !== setext.length) return null;
-
-  const resultHeadings = [
-    ...resultAtx.values(),
-    ...[...resultSetext].map(([lineFrom, level]) => ({ lineFrom, level })),
-  ].sort((a, b) => a.lineFrom - b.lineFrom);
-  const resultParents = headingParents(resultHeadings);
-  const resultIndexes = new Map(resultHeadings.map((heading, index) => [heading.lineFrom, index]));
+  const resultSections = parseHeadingSections(result).sections;
+  if (resultSections.length !== sections.length) return null;
+  const resultAt = new Map(resultSections.map((section) => [section.headingFrom, section]));
   const firstMarker = updatedMarkers[0]?.from ?? Infinity;
   const lastMarker = updatedMarkers[updatedMarkers.length - 1]?.from ?? Infinity;
   const relocatedOffset = (offset: number): number => {
@@ -162,37 +132,33 @@ export function assessHeadingMove(
     }
     return rotated + low * levelDelta;
   };
-  const sourceOffsets = headings.map((heading) => lines[heading.line]!.from);
-  for (const [index, offset] of sourceOffsets.entries()) {
-    const resultIndex = resultIndexes.get(relocatedOffset(offset));
-    const parent = index === movingIndex ? destinationParent : parents[index]!;
-    const expected = parent < 0 ? -1 : resultIndexes.get(relocatedOffset(sourceOffsets[parent]!));
-    if (resultIndex == null || expected == null || resultParents[resultIndex] !== expected) return null;
-  }
   const nextHeadingLines = new Map<number, number>();
-  for (const heading of atx) {
-    const current = resultAtx.get(relocatedOffset(heading.lineFrom));
-    const delta = heading.lineFrom >= movingFrom && heading.lineFrom < movingTo ? levelDelta : 0;
-    if (current?.level !== heading.level + delta || current.content !== heading.content) return null;
-    nextHeadingLines.set(heading.line, current.line);
-  }
-  for (const heading of setext) {
-    // lineFrom may include a preceding blank line; verify the actual title.
-    if (resultSetext.get(relocatedOffset(lines[heading.line]!.from)) !== heading.level) return null;
+  for (const section of sections) {
+    const current = resultAt.get(relocatedOffset(section.headingFrom));
+    const parent = section === moving ? destinationParent : section.parent;
+    const expectedParent = parent == null ? null : resultAt.get(relocatedOffset(parent.headingFrom));
+    const delta = section.headingFrom >= movingFrom && section.headingFrom < movingTo ? levelDelta : 0;
+    if (current?.level !== section.level + delta || current.parent !== expectedParent
+      || current.atx?.content !== section.atx?.content) return null;
+    if (section.atx != null) nextHeadingLines.set(section.line, current.line);
   }
   return Object.freeze({ expectedSource: source, from, to, original, replacement, resultSource: result, nextHeadingLines });
 }
 
-
-function headingParents(headings: readonly { level: number }[]): number[] {
-  const parents: number[] = [];
-  const stack: number[] = [];
-  for (const [index, heading] of headings.entries()) {
-    while (stack.length > 0 && headings[stack[stack.length - 1]!]!.level >= heading.level) {
-      stack.pop();
+/** Keep trailing spaces of nonblank lines (including hard breaks) with their section. */
+function separatorStart(text: string): number {
+  let start = text.length;
+  for (;;) {
+    let previous = start;
+    while (previous > 0 && (text[previous - 1] === " " || text[previous - 1] === "\t")) previous -= 1;
+    if (text[previous - 1] === "\n") {
+      previous -= 1;
+      if (text[previous - 1] === "\r") previous -= 1;
+    } else if (text[previous - 1] === "\r") {
+      previous -= 1;
+    } else {
+      return start;
     }
-    parents.push(stack[stack.length - 1] ?? -1);
-    stack.push(index);
+    start = previous;
   }
-  return parents;
 }

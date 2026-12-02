@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { parseHeadingSections } from "../../src/application/heading-sections";
 import { createHeadingMap } from "../../src/application/heading-map";
 import { headingMapCollapsedForRange } from "../../src/application/heading-map-state";
 
 function roots() {
-  return createHeadingMap("# A\n## B\n### C\n#### D", {
+  return createHeadingMap(parseHeadingSections("# A\n## B\n### C\n#### D").sections, {
     headingDisplayPlan: [],
   });
 }

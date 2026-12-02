@@ -18,6 +18,7 @@ vi.mock("obsidian", async (original) => ({
   },
 }));
 
+import * as movePlanner from "../../src/application/heading-map-reorder";
 import { NumberSuiteHeadingMapView } from "../../src/ui/heading-map-view";
 import { createTranslator } from "../../src/config/i18n";
 import { DEFAULT_SETTINGS } from "../../src/config/settings";
@@ -49,7 +50,7 @@ type Subject = {
   navigate(node: HeadingMapNode): Promise<void>;
   moveStatusError: boolean;
   dragSource: unknown;
-  applyMove: (...args: unknown[]) => Promise<void>;
+  applyMove: (...args: unknown[]) => void;
   onResize(): void;
   refreshMap(source?: string, path?: string): Promise<void>;
   scheduleRefresh(source?: string): void;
@@ -84,18 +85,19 @@ function makeView(settings = DEFAULT_SETTINGS): Subject {
   });
   Object.assign(view, {
     contentEl, viewport, sceneHost,
+    app: { workspace: { iterateAllLeaves: vi.fn(), getActiveViewOfType: () => null } },
     currentFile: { path: "Same.md", basename: "Same", extension: "md" },
     needsInitialFit: false,
   });
   return view as unknown as Subject;
 }
 
-async function openMap(source: string): Promise<NumberSuiteHeadingMapView> {
+async function openMap(source: string, settings = DEFAULT_SETTINGS): Promise<NumberSuiteHeadingMapView> {
   const file = Object.assign(Object.create(TFile.prototype) as TFile, {
     path: "Map.md", basename: "Map", extension: "md",
   });
   const view = new NumberSuiteHeadingMapView({} as WorkspaceLeaf, {
-    getSettings: () => DEFAULT_SETTINGS,
+    getSettings: () => settings,
     getTranslate: () => ((key: string) => key),
   });
   Object.assign(view, {
@@ -132,8 +134,8 @@ it.each([
 describe("heading map touch targets", () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
-  async function openTouchMap(source: string) {
-    const opened = await openMap(source);
+  async function openTouchMap(source: string, settings = DEFAULT_SETTINGS) {
+    const opened = await openMap(source, settings);
     const view = opened as unknown as Subject;
     const viewport = view.viewport;
     const captured = new Set<number>();
@@ -180,8 +182,8 @@ describe("heading map touch targets", () => {
     expect(view.scale).toBe(1);
   });
 
-  async function reorderHarness() {
-    const { opened, view, captured, touch } = await openTouchMap("# Root\n## A\n### Child\n## B");
+  async function reorderHarness(settings = DEFAULT_SETTINGS) {
+    const { opened, view, captured, touch } = await openTouchMap("# Root\n## A\n### Child\n## B", settings);
     view.collapsed.clear();
     opened.contentEl.querySelector<HTMLButtonElement>(".number-suite-heading-map-rearrange")!.click();
     const [a, b] = view.roots[0]!.children;
@@ -190,7 +192,7 @@ describe("heading map touch targets", () => {
     const child = card(a!.children[0]!);
     const target = card(b!);
     const hitTest = vi.spyOn(document, "elementFromPoint").mockReturnValue(target);
-    const write = vi.spyOn(view, "applyMove").mockResolvedValue(undefined);
+    const write = vi.spyOn(view, "applyMove").mockImplementation(() => undefined);
     return { view, a: a!, b: b!, body, child, target, hitTest, write, touch, captured };
   }
 
@@ -204,11 +206,25 @@ describe("heading map touch targets", () => {
     expect(target.classList.contains("is-drop-after")).toBe(true);
     touch("pointerup", view.viewport, 30);
     expect(write).toHaveBeenCalledExactlyOnceWith(
-      { id: a.id, line: a.line, source: "# Root\n## A\n### Child\n## B", path: "Map.md", file: view.currentFile },
+      expect.objectContaining({ id: a.id, line: a.line, source: "# Root\n## A\n### Child\n## B", path: "Map.md", file: view.currentFile, binding: null }),
       b.line, "after", true,
     );
     expect(target.classList.contains("is-drop-after")).toBe(false);
     expect(captured.size).toBe(0);
+  });
+
+  it("keeps the document card read-only when a heading is on line zero", async () => {
+    const { view, body, hitTest, write, touch } = await reorderHarness({
+      ...DEFAULT_SETTINGS, allowHeadingLevelDragReparenting: true,
+    });
+    const root = view.sceneHost.querySelector<HTMLElement>(`[data-node-id="${HEADING_MAP_DOCUMENT_ID}"]`)!;
+    root.getBoundingClientRect = () => ({ top: 0, height: 100 } as DOMRect);
+    hitTest.mockReturnValue(root);
+    touch("pointerdown", body, 10);
+    touch("pointermove", body, 50);
+    expect(root.classList.contains("is-drop-invalid")).toBe(true);
+    touch("pointerup", view.viewport, 50);
+    expect(write).not.toHaveBeenCalled();
   });
 
   it("clears touch feedback on an invalid drop, cancellation, or a second finger", async () => {
@@ -251,14 +267,16 @@ describe("heading map write identity", () => {
       file, getMode: () => "source", editor: { getValue: () => source, offsetToPos: (ch: number) => ({ line: 0, ch }), transaction },
     });
     const leaf = { view: markdown } as unknown as WorkspaceLeaf;
+    const panes = [leaf];
     let registered = file;
     const app = {
-      workspace: { iterateAllLeaves: (visit: (leaf: WorkspaceLeaf) => void) => visit(leaf), getActiveViewOfType: () => markdown },
+      workspace: { iterateAllLeaves: (visit: (leaf: WorkspaceLeaf) => void) => panes.forEach(visit),
+        getLeavesOfType: () => panes, getActiveViewOfType: () => markdown },
       vault: { getAbstractFileByPath: () => registered },
     };
     Object.assign(view, { app, currentFile: file, sourceLeaf: leaf, lastSource: source, rearranging: true });
-    const drag = { id: "a", line: 1, source, path: file.path, file };
-    return { view, markdown, file, replacement, drag, transaction, replace: () => { registered = Object.assign(Object.create(TFile.prototype) as TFile, { path: file.path, extension: "md", basename: "Same" }); } };
+    const drag = { id: "a", line: 1, source, path: file.path, file, binding: { leaf, view: markdown, editor: markdown.editor } };
+    return { view, markdown, file, replacement, drag, transaction, panes, replace: () => { registered = Object.assign(Object.create(TFile.prototype) as TFile, { path: file.path, extension: "md", basename: "Same" }); } };
   }
   it("keeps focus on the moved heading when its move button becomes disabled", async () => {
     const { view, drag, transaction } = writeHarness();
@@ -269,32 +287,32 @@ describe("heading map write identity", () => {
     const moved = view.roots[0]!.children[0]!;
     const card = () => view.sceneHost.querySelector<HTMLElement>(`[data-node-id="${moved.id}"]`)!;
     card().querySelector<HTMLButtonElement>("[data-map-action=down]")!.focus();
-    await view.applyMove({ ...drag, id: moved.id }, 3, "after");
+    view.applyMove({ ...drag, id: moved.id }, 3, "after");
     expect(transaction).toHaveBeenCalledOnce();
     await view.refreshMap("# Root\n## B\n## A\nbody\n");
     expect(view.roots[0]!.children[1]?.id).toBe(moved.id);
     expect(document.activeElement).toBe(card().querySelector("[data-map-action=body]"));
   });
-  it("reports missing source editor separately without writing", async () => {
+  it("reports missing source editor separately without writing", () => {
     const h = writeHarness();
     h.view.moveStatusEl = document.createElement("div");
     Object.assign(h.markdown, { getMode: () => "preview" });
-    await h.view.applyMove(h.drag, 3, "after");
+    h.view.applyMove(h.drag, 3, "after");
     expect(h.transaction).not.toHaveBeenCalled();
     expect(h.view.moveStatusEl.textContent).toBe("headingMap.rearrange.noEditor");
   });
-  it("keeps a changed source refusal visible and performs no transaction", async () => {
+  it("keeps a changed source refusal visible and performs no transaction", () => {
     const h = writeHarness();
     h.view.moveStatusEl = document.createElement("div");
     Object.assign(h.markdown.editor, { getValue: () => source + "edit" });
-    await h.view.applyMove(h.drag, 3, "after");
+    h.view.applyMove(h.drag, 3, "after");
     expect(h.transaction).not.toHaveBeenCalled();
     expect(h.view.moveStatusEl.textContent).toBe("headingMap.rearrange.stale");
   });
-  it("retains one bounded transaction for a valid move", async () => {
+  it("retains one bounded transaction for a valid move", () => {
     const h = writeHarness();
     vi.spyOn(h.view, "scheduleRefresh").mockImplementation(() => undefined);
-    await h.view.applyMove(h.drag, 3, "after");
+    h.view.applyMove(h.drag, 3, "after");
     expect(h.transaction).toHaveBeenCalledTimes(1);
     expect(h.transaction.mock.calls[0]?.[0].changes).toHaveLength(1);
   });
@@ -321,15 +339,60 @@ describe("heading map write identity", () => {
     }] }));
   });
 
-  it("offers the same safe destinations through a focused native picker", async () => {
+  it("reuses a repeated drop preview and validates the actual write once", async () => {
     const settings = { ...DEFAULT_SETTINGS, allowHeadingLevelDragReparenting: true };
     const h = writeHarness(settings);
-    h.view.buildToolbar();
+    vi.spyOn(h.view, "scheduleRefresh").mockImplementation(() => undefined);
     await h.view.refreshMap(source);
     h.view.collapsed.clear();
     h.view.render();
-    const [sourceNode, targetNode] = h.view.roots[0]!.children;
-    h.view.sceneHost.querySelector<HTMLButtonElement>(`[data-node-id="${sourceNode!.id}"] [data-map-action=body]`)!.click();
+    const [a, b] = h.view.roots[0]!.children;
+    const card = (node: HeadingMapNode) => h.view.sceneHost.querySelector<HTMLElement>(`[data-node-id="${node.id}"]`)!;
+    const target = card(b!);
+    target.getBoundingClientRect = () => ({ top: 0, height: 100 } as DOMRect);
+    const plan = vi.spyOn(movePlanner, "assessHeadingMove");
+    onTestFinished(() => plan.mockRestore());
+    const over = (clientY: number) => target.dispatchEvent(new MouseEvent("dragover", { clientY, cancelable: true }));
+
+    card(a!).dispatchEvent(new Event("dragstart"));
+    for (let i = 0; i < 20; i++) over(50);
+    expect(plan).toHaveBeenCalledTimes(1);
+    expect(target.classList.contains("is-drop-inside")).toBe(true);
+    over(95);
+    expect(target.classList.contains("is-drop-after")).toBe(true);
+    expect(plan).toHaveBeenCalledTimes(2);
+    settings.allowHeadingLevelDragReparenting = false;
+    over(95);
+    expect(plan).toHaveBeenCalledTimes(3);
+    expect(h.transaction).not.toHaveBeenCalled();
+
+    target.dispatchEvent(new MouseEvent("drop", { clientY: 95, cancelable: true }));
+    await vi.waitFor(() => expect(h.transaction).toHaveBeenCalledOnce());
+    expect(plan).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([
+    ["ATX siblings", source],
+    ["a Setext parent between A and B", "# A\nbody\n\nOther chapter\n=============\n## B\n"],
+  ])("offers the same mouse and picker destination with %s", async (_label, markdown) => {
+    const settings = { ...DEFAULT_SETTINGS, allowHeadingLevelDragReparenting: true };
+    const h = writeHarness(settings);
+    Object.assign(h.markdown.editor, { getValue: () => markdown });
+    h.view.buildToolbar();
+    await h.view.refreshMap(markdown);
+    h.view.collapsed.clear();
+    h.view.render();
+    const nodes = h.view.roots.flatMap((node) => [node, ...node.children]);
+    const sourceNode = nodes.find((node) => node.title === "A")!;
+    const targetNode = nodes.find((node) => node.title === "B")!;
+    const card = (id: string) => h.view.sceneHost.querySelector<HTMLElement>(`[data-node-id="${id}"]`)!;
+    const targetCard = card(targetNode.id);
+    targetCard.getBoundingClientRect = () => ({ top: 0, height: 100 } as DOMRect);
+    card(sourceNode.id).dispatchEvent(new Event("dragstart"));
+    targetCard.dispatchEvent(new MouseEvent("dragover", { clientY: 50, cancelable: true }));
+    expect(targetCard.classList.contains("is-drop-inside")).toBe(true);
+    card(sourceNode.id).dispatchEvent(new Event("dragend"));
+    h.view.sceneHost.querySelector<HTMLButtonElement>(`[data-node-id="${sourceNode.id}"] [data-map-action=body]`)!.click();
     const opened: Modal[] = [];
     const open = vi.spyOn(Modal.prototype, "open").mockImplementation(function (this: Modal) {
       Object.assign(this, { modalEl: this.contentEl });
@@ -344,7 +407,8 @@ describe("heading map write identity", () => {
     const picker = opened[0]!.contentEl;
     const target = picker.querySelector("select")!;
     expect(document.activeElement).toBe(target);
-    target.value = String(targetNode!.line);
+    expect([...target.options].map((option) => option.value)).toContain(String(targetNode.line));
+    target.value = String(targetNode.line);
     target.dispatchEvent(new Event("change"));
     expect(h.transaction).not.toHaveBeenCalled();
     const confirm = [...picker.querySelectorAll("button")].find((button) => button.textContent === "headingMap.rearrange.inside")!;
@@ -353,27 +417,49 @@ describe("heading map write identity", () => {
     await vi.waitFor(() => expect(h.transaction).toHaveBeenCalledOnce());
   });
 
-  it("respects a preference switched off while the opted-in drop resolves its editor", async () => {
-    const settings = { ...DEFAULT_SETTINGS, allowHeadingLevelDragReparenting: true };
-    const h = writeHarness(settings);
-    const pending = h.view.applyMove(h.drag, 3, "inside", true);
-    settings.allowHeadingLevelDragReparenting = false;
-    await pending;
-    expect(h.transaction).not.toHaveBeenCalled();
+  it.each([
+    "matching", "unique unbound", "divergent", "divergent Reading pane", "closed", "replaced view",
+    "replaced editor", "another file", "recreated file",
+  ])("checks live edit ownership at the center drop (%s)", async (scenario) => {
+    const h = writeHarness({ ...DEFAULT_SETTINGS, allowHeadingLevelDragReparenting: true });
+    vi.spyOn(h.view, "scheduleRefresh").mockImplementation(() => undefined);
+    h.view.moveStatusEl = document.createElement("div");
+    await h.view.refreshMap(source);
+    h.view.collapsed.clear();
+    h.view.render();
+    const [moving, destination] = h.view.roots[0]!.children;
+    const card = (id: string) => h.view.sceneHost.querySelector<HTMLElement>(`[data-node-id="${id}"]`)!;
+    const target = card(destination!.id);
+    target.getBoundingClientRect = () => ({ top: 0, height: 100 } as DOMRect);
+    if (scenario === "unique unbound") Object.assign(h.view, { sourceLeaf: null });
+    card(moving!.id).dispatchEvent(new Event("dragstart"));
+    target.dispatchEvent(new MouseEvent("dragover", { clientY: 50, cancelable: true }));
+
+    const otherEditor = { ...h.markdown.editor, transaction: vi.fn(), getValue: () => scenario === "divergent" ? source + "edit" : source };
+    const otherView = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, { file: h.file, editor: otherEditor });
+    if (scenario === "divergent Reading pane") {
+      Object.assign(otherView, { getMode: () => "preview", getViewData: () => source + "different displayed text" });
+    }
+    h.panes.push({ view: otherView } as unknown as WorkspaceLeaf);
+    if (scenario === "closed") h.panes.shift();
+    if (scenario === "replaced view") Object.assign(h.panes[0]!, { view: otherView });
+    if (scenario === "replaced editor") Object.assign(h.markdown, { editor: otherEditor });
+    if (scenario === "another file") h.markdown.file = h.replacement;
+    if (scenario === "recreated file") h.replace();
+
+    target.dispatchEvent(new MouseEvent("drop", { clientY: 50, cancelable: true }));
+    await Promise.resolve();
+    const allowed = scenario === "matching" || scenario === "unique unbound";
+    expect(h.transaction).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(otherEditor.transaction).not.toHaveBeenCalled();
+    if (!allowed) expect(h.view.moveStatusEl.textContent).toBe("headingMap.rearrange.stale");
   });
 
-  it("rejects a same-content editor that changed to another file during source resolution", async () => {
-    const h = writeHarness();
-    const pending = h.view.applyMove(h.drag, 3, "after");
-    h.markdown.file = h.replacement;
-    await pending;
-    expect(h.transaction).not.toHaveBeenCalled();
-  });
-  it("rejects a same-path replacement file while a move awaits its bound source", async () => {
-    const h = writeHarness();
-    const pending = h.view.applyMove(h.drag, 3, "after");
-    h.replace();
-    await pending;
+  it("respects a preference disabled before confirming a captured inside move", () => {
+    const settings = { ...DEFAULT_SETTINGS, allowHeadingLevelDragReparenting: true };
+    const h = writeHarness(settings);
+    settings.allowHeadingLevelDragReparenting = false;
+    h.view.applyMove(h.drag, 3, "inside", true);
     expect(h.transaction).not.toHaveBeenCalled();
   });
 });
@@ -454,7 +540,7 @@ describe("heading map interactions", () => {
     await view.refreshMap("# Root\n## A\n### A child\n## B\n## C");
     expect(view.sceneHost.querySelector(".number-suite-heading-map-order-controls")).toBeNull();
     view.rearranging = true;
-    const apply = vi.spyOn(view, "applyMove").mockResolvedValue(undefined);
+    const apply = vi.spyOn(view, "applyMove").mockImplementation(() => undefined);
     view.render();
     const a = view.roots[0]?.children[0];
     const b = view.roots[0]?.children[1];
