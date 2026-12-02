@@ -111,6 +111,10 @@ export function parseYaml(_source: string): unknown {
   return null;
 }
 
+export function stringifyYaml(_record: unknown): string {
+  return "";
+}
+
 export class PluginSettingTab {
   containerEl: HTMLElement;
 

@@ -5,7 +5,7 @@ source_language: zh-CN
 translation_of: architecture.zh-CN.md
 translation_status: synced
 status: stable
-last_synced: 2026-11-29
+last_synced: 2026-12-02
 ---
 
 # Number Suite — Architecture
@@ -54,7 +54,7 @@ contribute references of their own.
 
 Root indented code follows the parser's actual CodeBlock boundaries, shared by note and semantic references; four spaces or a tab alone cannot mask a valid paragraph continuation. Root fences and HTML still pass through the shared state machine to preserve Obsidian comment rules and the actual opening boundary `fenceOpening` required by Code captions.
 
-Each note Properties save attempt captures the original TFile and its current path, then rechecks Vault registration identity and path before FileManager dispatch and inside the actual frontmatter callback. Deletion, same-path replacement, or a rename while waiting retains the unsaved draft as an error without mutating the replacement. A normal rename of the original object before a new attempt, or a valid pending save after switching/closing the control pane, remains supported.
+Each note Properties save attempt captures the original TFile and its current path, then checks Vault registration identity and path before Vault.process and inside its atomic text callback. The callback rechecks the actual YAML source and the previous plugin field values before writing. A syntax-only change can make a source unsafe to write, such as quoting a plugin key without changing its value. Saves use Obsidian's YAML parser and formatter and preserve the body exactly. Deletion, same-path replacement, a rename while waiting, or an unsafe source retains the unsaved draft and reports an error. A normal rename of the original object before a new attempt, or a valid pending save after switching or closing the control pane, remains supported.
 
 `numbering-engine.ts` owns H1-H9 counters, first displayed numbers, independent note-wide and per-parent skip counts in source order,
 counter resets, empty-template structural semantics, exclusions, and skipped-level strategy.

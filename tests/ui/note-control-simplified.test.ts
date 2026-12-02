@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installDomFixture } from "./dom-fixture";
+import { fixtureProperties, mockNoteYamlApi, noteWithProperties } from "./note-properties-fixture";
 
 vi.mock("obsidian", async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -69,9 +70,20 @@ const translate = createTranslator("en");
 
 beforeEach(() => {
   installDomFixture();
+  mockNoteYamlApi();
   document.body.replaceChildren();
   menus.length = 0;
 });
+afterEach(() => vi.restoreAllMocks());
+
+function propertyStorage(initial: Record<string, unknown> = {}) {
+  let source = noteWithProperties(initial);
+  const write = vi.fn(async (_file: TFile, update: (source: string) => string) => {
+    source = update(source);
+    return source;
+  });
+  return { write, read: () => fixtureProperties(source) };
+}
 function render(frontmatter: Record<string, unknown> = {}, app = {} as App) {
   const file = new (TFile as unknown as new (path: string) => TFile)("demo.md");
   file.path = "demo.md";
@@ -101,6 +113,37 @@ describe("simplified current-note controls", () => {
     expect(host.querySelector(".number-suite-note-control-header p")).toBeNull();
     expect(host.querySelector(".number-suite-note-control-header h3")?.getAttribute("title")).toBe("demo.md");
   });
+  it("leaves modified and already handled tab navigation to Obsidian", () => {
+    const { host } = render();
+    document.body.appendChild(host);
+    const display = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
+    const edit = host.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="false"]')!;
+    display.focus();
+
+    for (const init of [
+      { key: "ArrowLeft", altKey: true }, { key: "ArrowRight", ctrlKey: true },
+      { key: "End", metaKey: true }, { key: "End", shiftKey: true },
+    ]) {
+      const event = new KeyboardEvent("keydown", { ...init, cancelable: true });
+      display.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(display);
+      expect(display.getAttribute("aria-selected")).toBe("true");
+    }
+
+    const handled = new KeyboardEvent("keydown", { key: "End", cancelable: true });
+    handled.preventDefault();
+    display.dispatchEvent(handled);
+    expect(document.activeElement).toBe(display);
+    expect(display.getAttribute("aria-selected")).toBe("true");
+
+    const next = new KeyboardEvent("keydown", { key: "ArrowRight", cancelable: true });
+    display.dispatchEvent(next);
+    expect(next.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(edit);
+    expect(edit.getAttribute("aria-selected")).toBe("true");
+  });
+
   it("maps stored-number Show to conceal off and supports multiple explicit level rules", () => {
     const { host, internal } = render();
     const stored = host.querySelectorAll("select")[1]!;
@@ -113,9 +156,8 @@ describe("simplified current-note controls", () => {
     expect([...host.querySelectorAll("fieldset")].map((card) => card.querySelectorAll('input[type="number"]').length)).toEqual([2, 3]);
   });
   it("reveals the hide scope only for explicit Hide and remembers the note preference", async () => {
-    const stored: Record<string, unknown> = {};
-    const write = vi.fn(async (_file: TFile, update: (values: typeof stored) => void) => update(stored));
-    const app = { vault: { getAbstractFileByPath: () => file }, fileManager: { processFrontMatter: write } } as unknown as App;
+    const stored = propertyStorage();
+    const app = { vault: { getAbstractFileByPath: () => file, process: stored.write } } as unknown as App;
     const { host, internal, pane } = render({}, app);
     const file = internal.file;
     const change = (select: HTMLSelectElement, value: string) => {
@@ -132,7 +174,7 @@ describe("simplified current-note controls", () => {
     expect(summary()).toContain("1");
     change(scope()!, "common");
     expect(summary()).toContain("2");
-    await vi.waitFor(() => expect(stored["number-suite"]).toEqual([
+    await vi.waitFor(() => expect(stored.read()["number-suite"]).toEqual([
       "heading.hide-stored=true", "heading.hide-stored-scope=common",
     ]));
     change(visibility, "off");
@@ -143,7 +185,7 @@ describe("simplified current-note controls", () => {
     change(visibility, "on");
     expect(scope()?.value).toBe("common");
     change(scope()!, "");
-    await vi.waitFor(() => expect(stored["number-suite"]).toEqual(["heading.hide-stored=true"]));
+    await vi.waitFor(() => expect(stored.read()["number-suite"]).toEqual(["heading.hide-stored=true"]));
     pane.destroy();
   });
 
@@ -220,9 +262,8 @@ describe("simplified current-note controls", () => {
   });
   it("labels all H2 fields and removes only that rule in one save", async () => {
     const initial = { "number-suite": ["heading.first-number.h2=4", "heading.skip-first.h2=1", "heading.skip-per-parent.h2=2", "heading.first-number.h3=2"], keep: "untouched" };
-    const stored = structuredClone(initial);
-    const write = vi.fn(async (_file: TFile, update: (values: typeof stored) => void) => update(stored));
-    const app = { vault: { getAbstractFileByPath: () => file }, fileManager: { processFrontMatter: write } } as unknown as App;
+    const stored = propertyStorage(initial);
+    const app = { vault: { getAbstractFileByPath: () => file, process: stored.write } } as unknown as App;
     const { host, internal } = render(initial, app);
     const file = internal.file;
     const row = host.querySelector("fieldset")!;
@@ -239,14 +280,13 @@ describe("simplified current-note controls", () => {
     row.querySelector("button")!.click();
     expect([...host.querySelectorAll("legend")].map((el) => el.textContent)).toEqual(["H3 rule"]);
     expect(host.querySelector(".number-suite-note-control-levels summary")?.textContent).toContain("(1)");
-    await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
-    expect(stored).toEqual({ "number-suite": ["heading.first-number.h3=2"], keep: "untouched" });
+    await vi.waitFor(() => expect(stored.write).toHaveBeenCalledOnce());
+    expect(stored.read()).toEqual({ "number-suite": ["heading.first-number.h3=2"], keep: "untouched" });
   });
   it("edits and clears the two skip fields independently", async () => {
     const initial = { "number-suite": ["heading.first-number.h2=4", "heading.skip-per-parent.h2=2"] };
-    const stored = structuredClone(initial);
-    const write = vi.fn(async (_file: TFile, update: (values: typeof stored) => void) => update(stored));
-    const app = { vault: { getAbstractFileByPath: () => file }, fileManager: { processFrontMatter: write } } as unknown as App;
+    const stored = propertyStorage(initial);
+    const app = { vault: { getAbstractFileByPath: () => file, process: stored.write } } as unknown as App;
     const { host, internal } = render(initial, app);
     const file = internal.file;
     const fields = host.querySelectorAll<HTMLInputElement>("fieldset input");
@@ -257,14 +297,14 @@ describe("simplified current-note controls", () => {
     };
     expect([...fields].map((input) => input.value)).toEqual(["4", "", "2"]);
     edit(fields[1]!, "1");
-    await vi.waitFor(() => expect(stored["number-suite"]).toContain("heading.skip-first.h2=1"));
-    expect(stored["number-suite"]).toContain("heading.skip-per-parent.h2=2");
+    await vi.waitFor(() => expect(stored.read()["number-suite"]).toContain("heading.skip-first.h2=1"));
+    expect(stored.read()["number-suite"]).toContain("heading.skip-per-parent.h2=2");
     edit(fields[2]!, "");
-    await vi.waitFor(() => expect(stored["number-suite"]).toEqual(["heading.first-number.h2=4", "heading.skip-first.h2=1"]));
+    await vi.waitFor(() => expect(stored.read()["number-suite"]).toEqual(["heading.first-number.h2=4", "heading.skip-first.h2=1"]));
     edit(fields[2]!, "3");
-    await vi.waitFor(() => expect(stored["number-suite"]).toContain("heading.skip-per-parent.h2=3"));
+    await vi.waitFor(() => expect(stored.read()["number-suite"]).toContain("heading.skip-per-parent.h2=3"));
     edit(fields[1]!, "0");
-    await vi.waitFor(() => expect(stored["number-suite"]).toEqual(["heading.first-number.h2=4", "heading.skip-per-parent.h2=3"]));
+    await vi.waitFor(() => expect(stored.read()["number-suite"]).toEqual(["heading.first-number.h2=4", "heading.skip-per-parent.h2=3"]));
   });
 });
 
@@ -283,11 +323,8 @@ describe("current-note overflow menu", () => {
 
   it("disables and enables without deleting choices, then restores only Number Suite fields", async () => {
     const initial = { "number-suite": ["heading.virtual=true"], owner: "unrelated" };
-    const stored = structuredClone(initial);
-    const app = {
-      vault: { getAbstractFileByPath: () => file },
-      fileManager: { processFrontMatter: async (_file: TFile, update: (value: typeof stored) => void) => update(stored) },
-    } as unknown as App;
+    const stored = propertyStorage(initial);
+    const app = { vault: { getAbstractFileByPath: () => file, process: stored.write } } as unknown as App;
     const { host, internal } = render(initial, app);
     const file = internal.file;
     function choose(index: number): MenuFixture["items"][number] {
@@ -298,12 +335,12 @@ describe("current-note overflow menu", () => {
       return item;
     }
     expect(choose(0).title).toBe("Disable for this note");
-    await vi.waitFor(() => expect(stored["number-suite"]).toContain("disabled=true"));
-    expect(stored["number-suite"]).toContain("heading.virtual=true");
+    await vi.waitFor(() => expect(stored.read()["number-suite"]).toContain("disabled=true"));
+    expect(stored.read()["number-suite"]).toContain("heading.virtual=true");
     expect(choose(0).title).toBe("Enable for this note");
-    await vi.waitFor(() => expect(stored["number-suite"]).toEqual(["heading.virtual=true"]));
+    await vi.waitFor(() => expect(stored.read()["number-suite"]).toEqual(["heading.virtual=true"]));
     choose(1);
-    await vi.waitFor(() => expect(stored).toEqual({ owner: "unrelated" }));
+    await vi.waitFor(() => expect(stored.read()).toEqual({ owner: "unrelated" }));
   });
 });
 
