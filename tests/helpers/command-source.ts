@@ -13,6 +13,6 @@ export function commandSourceApp(app: App, editor: Editor, info: MarkdownView | 
   return {
     ...app,
     vault: app.vault ?? { getAbstractFileByPath: (candidate: string) => candidate === path ? file : null },
-    workspace: app.workspace ?? { getLeavesOfType: () => [{ view }] },
-  } as App;
+    workspace: { ...app.workspace, getLeavesOfType: app.workspace?.getLeavesOfType ?? (() => [{ view }]) },
+  } as unknown as App;
 }

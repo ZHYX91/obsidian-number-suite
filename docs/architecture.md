@@ -5,7 +5,7 @@ source_language: zh-CN
 translation_of: architecture.zh-CN.md
 translation_status: synced
 status: stable
-last_synced: 2026-11-29
+last_synced: 2026-12-02
 ---
 
 # Number Suite — Architecture
@@ -54,7 +54,7 @@ contribute references of their own.
 
 Root indented code follows the parser's actual CodeBlock boundaries, shared by note and semantic references; four spaces or a tab alone cannot mask a valid paragraph continuation. Root fences and HTML still pass through the shared state machine to preserve Obsidian comment rules and the actual opening boundary `fenceOpening` required by Code captions.
 
-Each note Properties save attempt captures the original TFile and its current path, then rechecks Vault registration identity and path before FileManager dispatch and inside the actual frontmatter callback. Deletion, same-path replacement, or a rename while waiting retains the unsaved draft as an error without mutating the replacement. A normal rename of the original object before a new attempt, or a valid pending save after switching/closing the control pane, remains supported.
+Each note Properties save attempt captures the original TFile and its current path, then checks Vault registration identity and path before Vault.process and inside its atomic text callback. The callback rechecks the actual YAML source and the previous plugin field values before writing. A syntax-only change can make a source unsafe to write, such as quoting a plugin key without changing its value. Saves use Obsidian's YAML parser and formatter and preserve the body exactly. Deletion, same-path replacement, a rename while waiting, or an unsafe source retains the unsaved draft and reports an error. A normal rename of the original object before a new attempt, or a valid pending save after switching or closing the control pane, remains supported.
 
 `numbering-engine.ts` owns H1-H9 counters, first displayed numbers, independent note-wide and per-parent skip counts in source order,
 counter resets, empty-template structural semantics, exclusions, and skipped-level strategy.
@@ -152,7 +152,11 @@ fallback; its right arrow shows the direct-child count when children exist; leav
 branch collapse. The view supports whole-document/selected-subtree scopes, 1/2/3/all depth presets,
 search traversal, empty-space panning, Ctrl/Cmd-wheel or two-finger pointer zoom, keyboard zoom/Fit,
 and toolbar Fit. Search may temporarily reveal ancestors of matches without changing structural
-counts. The browse mode consumes display plans. Explicit structure editing uses the shared immutable move planner and a guarded Editor transaction, without parent or heading-level changes.
+counts. The map and its move planner derive parentage from the same ATX and Setext sections.
+Only ATX headings appear as cards. Setext headings delimit the children of distinct parents even
+when the map draws them at the same visible depth. The one-step move buttons require an adjacent
+ATX heading with the same parent and level. Interior blocks keep their authored terminators. A move touching the end
+of the file retains the full gap between the blocks and the file’s original trailing whitespace and line endings.
 
 Each CodeMirror `EditorView` owns one `ViewPlugin` that confirms scanner candidates against the
 syntax tree, distinguishes Live Preview from Source Mode, and uses `Decoration.widget` and
@@ -207,7 +211,7 @@ labels, and list values on reprocessing, view changes, and plugin disable.
 
 Current-note work creates an immutable `TransformPlan`, then revalidates file, the uniquely matching
 editor view, and source at confirmation before applying one editor transaction. This remains true
-when the action starts from a focused sidebar. Current-note, caption, and stable-reference actions pin the original registered TFile, editor binding, source mode, and exact text. File-info callbacks, with or without an editor property, must resolve to a connected source-mode MarkdownView in the current workspace with the same file and editor objects. A retained editor reference alone is insufficient. Their menu and modal callbacks share a per-instance abort signal; unload closes those modals and rejects new editor or clipboard operations. Clipboard dispatch checks that signal again after the editor transaction, since synchronous host listeners can unload the plugin during that transaction. An already dispatched clipboard operation may settle, without a late notice or focus change. Batch previews use open editor buffers and require the on-disk revisions to match at confirmation. Let Obsidian finish saving edits before confirming. Batch work plans every
+when the action starts from a focused sidebar. Current-note, caption, and stable-reference actions pin the original registered TFile, editor binding, source mode, and exact text. Before any deferred write, every open Markdown pane at the same path must still refer to that file object and show the previewed source; an unreadable or divergent peer rejects the action. After a successful write, focus restoration also tolerates peers awaiting the host refresh from that exact original source. File-info callbacks, with or without an editor property, must resolve to a connected source-mode MarkdownView in the current workspace with the same file and editor objects. A retained editor reference alone is insufficient. Their menu and modal callbacks share a per-instance abort signal; unload closes those modals and rejects new editor or clipboard operations. Clipboard dispatch checks that signal again after the editor transaction, since synchronous host listeners can unload the plugin during that transaction. An already dispatched clipboard operation may settle, without a late notice or focus change. Batch previews use open editor buffers and require the on-disk revisions to match at confirmation. Let Obsidian finish saving edits before confirming. Batch work plans every
 file, shows an aggregate preview, revalidates all sources, persists a bounded recovery snapshot,
 then performs exact-content conditional replacements. Failure rolls back only files that still
 contain plugin output. Concurrent edits are preserved and recovery remains available.
@@ -278,4 +282,4 @@ do not replace isolated-vault host acceptance. Publication requires separate aut
 - Interoperability schema changes require a version bump and host-neutral plain-data results.
 - Changes to Chinese architecture, product, or UX sources synchronize English and pass docs checks.
 
-Heading Map, the native Outline, caption tooltips, and batch preflight read the displayed Markdown in Reading view. A native Outline move requires an editing pane whose current text still matches the plan; a hidden editor cannot own the transaction.
+Heading Map, the native Outline, caption tooltips, and batch preflight read the displayed Markdown in Reading view. Heading Map and native Outline moves check that the selected editor still belongs to a mounted editing pane for the original file, and that every open pane for that path displays the planned source. They then apply one bounded editor transaction.

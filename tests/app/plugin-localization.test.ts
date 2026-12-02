@@ -38,7 +38,7 @@ describe("plugin localization lifecycle", () => {
     const revealLeaf = vi.fn();
     const core = { enabled: false };
     const app = {
-      workspace: { getLeavesOfType: () => [], ensureSideLeaf, revealLeaf },
+      workspace: { containerEl: document.body, getLeavesOfType: () => [], ensureSideLeaf, revealLeaf },
       internalPlugins: { getPluginById: () => core },
     } as unknown as App;
     const plugin = new NumberSuitePlugin(app, { id: "number-suite", name: "Number Suite" } as PluginManifest);
@@ -67,7 +67,7 @@ describe("plugin localization lifecycle", () => {
     const view = Object.assign(new MarkdownView({} as never), { file, editor, containerEl, getMode: () => "source" });
     const app = {
       vault: { getAbstractFileByPath: () => file },
-      workspace: {
+      workspace: { containerEl: document.body,
         getActiveViewOfType: () => view,
         getLeavesOfType: () => [],
         iterateAllLeaves: (callback: (leaf: { view: MarkdownView }) => void) => callback({ view }),
@@ -97,7 +97,7 @@ describe("plugin localization lifecycle", () => {
   });
 
   it("updates host command objects and ribbon through scheduled and immediate language saves", async () => {
-    const plugin = new NumberSuitePlugin({ workspace: {
+    const plugin = new NumberSuitePlugin({ workspace: { containerEl: document.body,
       getLeavesOfType: () => [], iterateAllLeaves: () => {},
     } } as unknown as App, { id: "number-suite", name: "Number Suite" } as PluginManifest);
     const chrome = plugin as unknown as {
@@ -149,7 +149,7 @@ it.each(["Note.md", "file:/outside/Note.md"])("opens %s from its originating edi
   const active = pane();
   const showFile = vi.fn();
   const map = Object.assign(Object.create(NumberSuiteHeadingMapView.prototype) as InstanceType<typeof NumberSuiteHeadingMapView>, { showFile });
-  const app = { vault: { getAbstractFileByPath: () => path.startsWith("file:") ? null : file }, workspace: {
+  const app = { vault: { getAbstractFileByPath: () => path.startsWith("file:") ? null : file }, workspace: { containerEl: document.body,
     getActiveFile: () => file, getActiveViewOfType: () => active.view,
     getLeavesOfType: (type: string) => type === "markdown" ? [first, active] : [{ view: map }],
     revealLeaf: async () => {},

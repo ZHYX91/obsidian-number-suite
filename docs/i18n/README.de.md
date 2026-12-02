@@ -11,7 +11,7 @@ Dies ist eine **Kurzanleitung** für die üblichen Aufgaben. Details zu H7–H9,
 
 Benötigt wird Obsidian 1.12.7 oder neuer auf Desktop oder Android. Das Verhalten unter iOS ist noch nicht geprüft.
 
-1. Suche unter Einstellungen → Community-Erweiterungen → Durchsuchen nach Number Suite, installiere und aktiviere es.
+1. Suche unter Einstellungen → Externe Erweiterungen → Durchsuchen nach Number Suite, installiere und aktiviere es.
 2. Für die manuelle Installation lade das Versions-ZIP von [GitHub Releases](https://github.com/ZHYX91/obsidian-number-suite/releases) herunter. Lege den entpackten Ordner `number-suite` unter `.obsidian/plugins/` ab. Alternativ kommen `main.js`, `manifest.json` und `styles.css` aus demselben Release nach `.obsidian/plugins/number-suite/`.
 3. Lade Obsidian neu und aktiviere das Plugin. Mische keine Dateien verschiedener Versionen.
 
