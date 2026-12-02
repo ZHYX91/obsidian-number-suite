@@ -1,10 +1,39 @@
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { LOCALE_DE } from "../src/config/locales/de.ts";
 
 const browser = await chromium.launch(process.env.CHROME_BIN
   ? { executablePath: process.env.CHROME_BIN } : { channel: "chrome" });
 try {
+  const toggleFixture = await build({
+    entryPoints: ["scripts/browser/settings-toggle-layout.mjs"], bundle: true, write: false, platform: "browser",
+    alias: { obsidian: resolve("tests/mocks/obsidian.ts") },
+  });
+  let toggleLayouts = 0;
+  for (const hasTouch of [false, true]) {
+    const togglePage = await browser.newPage({ viewport: { width: 1024, height: 800 }, hasTouch });
+    try {
+      await togglePage.setContent("<!doctype html><body>");
+      await togglePage.addStyleTag({ path: "styles.css" });
+      await togglePage.addScriptTag({ content: toggleFixture.outputFiles[0].text });
+      for (const language of ["en", "de", "ar"]) {
+        for (const width of [260, 286, 360, 610]) {
+          for (const fontSize of [14, 20]) {
+            const result = await togglePage.evaluate(({ width, fontSize, language }) =>
+              window.measureSettingsToggle(width, fontSize, language), { width, fontSize, language });
+            const detail = `${hasTouch ? "coarse" : "fine"} pointer: ${JSON.stringify(result)}`;
+            assert.ok(result.textFragments > 0, "The public setting must contain rendered name/description text: " + detail);
+            assert.equal(result.overlaps.length, 0, "Visible toggle must not cover rendered settings text: " + detail);
+            assert.ok(result.wrapperWidth >= result.toggleWidth - 1 && result.contained,
+              "The control column must contain the full native toggle: " + detail);
+            toggleLayouts += 1;
+          }
+        }
+      }
+    } finally { await togglePage.close(); }
+  }
   const page = await browser.newPage({ viewport: { width: 1024, height: 600 } });
   // The second select measures the natural text width in Obsidian. Hiding or
   // shrinking it produces an incorrect width for the actual dropdown.
@@ -118,7 +147,7 @@ try {
     await touchPage.close();
   }
 
-  console.log("Settings preserve dropdown measurements, fit the German reset label, and provide 44px touch targets for tab paging.");
+  console.log(`Settings preserve dropdown measurements, fit the German reset label, and provide 44px touch targets for tab paging; ${toggleLayouts} native-shape toggle layouts keep rendered text separate.`);
 } finally {
   await browser.close();
 }

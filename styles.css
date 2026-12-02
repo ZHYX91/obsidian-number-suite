@@ -2305,6 +2305,9 @@ details.number-suite-settings-guide.is-collapsible[open] > .number-suite-setting
 .number-suite-settings-panel .setting-item-control {
   min-inline-size: 0;
 }
+.number-suite-settings-panel .setting-item-control:has(> .checkbox-container) {
+  min-inline-size: min-content;
+}
 .number-suite-settings-panel .setting-item-control > :is(input, textarea, select:not(.is-measuring), button) {
   max-inline-size: 100%;
 }
