@@ -11,7 +11,7 @@ Number Suite hiển thị số thứ tự cho tiêu đề, chú thích, liên k�
 
 Cần Obsidian 1.12.7 trở lên trên máy tính hoặc Android. Chưa xác minh hoạt động trên iOS.
 
-1. Trong Cài đặt → Plugin cộng đồng → Duyệt, tìm Number Suite, cài đặt rồi bật plugin.
+1. Trong Cài đặt → Phần mở rộng của bên thứ ba → Duyệt, tìm Number Suite, cài đặt rồi bật plugin.
 2. Để cài thủ công, tải ZIP của phiên bản từ [GitHub Releases](https://github.com/ZHYX91/obsidian-number-suite/releases), giải nén rồi đặt thư mục `number-suite` vào `.obsidian/plugins/`. Bạn cũng có thể chép `main.js`, `manifest.json` và `styles.css` của cùng một bản phát hành vào `.obsidian/plugins/number-suite/`.
 3. Tải lại Obsidian và bật plugin. Không trộn tệp từ các phiên bản khác nhau.
 

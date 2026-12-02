@@ -11,7 +11,7 @@
 
 يتطلب Obsidian 1.12.7 أو أحدث على الحاسوب أو Android. لم يُتحقق من العمل على iOS بعد.
 
-1. ابحث عن Number Suite في الإعدادات ← إضافات المجتمع ← استعراض، ثم ثبّته وفعّله.
+1. ابحث عن Number Suite في الإعدادات ← إضافات تابعة لجهات خارجية ← تصفّح، ثم ثبّته وفعّله.
 2. للتثبيت اليدوي، نزّل ملف ZIP الخاص بالإصدار من [GitHub Releases](https://github.com/ZHYX91/obsidian-number-suite/releases)، ثم ضع مجلد `number-suite` المستخرج داخل `.obsidian/plugins/`. ويمكنك أيضًا وضع `main.js` و`manifest.json` و`styles.css` من الإصدار نفسه في `.obsidian/plugins/number-suite/`.
 3. أعد تحميل Obsidian وفعّل الإضافة. لا تخلط ملفات من إصدارات مختلفة.
 
