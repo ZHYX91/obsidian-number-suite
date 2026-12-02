@@ -21,7 +21,7 @@ window.verifyReadingLayout = async () => {
   const popoutBody = popout.document.body;
   const app = {
     vault: { getAbstractFileByPath: () => file, cachedRead: async () => source },
-    workspace: { on: () => ({}), iterateAllLeaves: (visit) => visit({ view: { containerEl: popoutBody } }) },
+    workspace: { containerEl: document.body, on: () => ({}), iterateAllLeaves: (visit) => visit({ view: { containerEl: popoutBody } }) },
   };
   const processor = new HeadingReadingProcessor(app, () => DEFAULT_SETTINGS);
   const context = { sourcePath: file.path, frontmatter: null,

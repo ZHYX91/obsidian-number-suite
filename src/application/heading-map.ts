@@ -3,7 +3,7 @@ import type {
   HeadingNumberPillKind,
   StoredHeadingNumberPillKind,
 } from "./display-plan";
-import { parseAtxHeadings } from "../core/heading-parser";
+import type { HeadingSection } from "./heading-sections";
 import type { HeadingLevel } from "../core/types";
 
 export interface StoredHeadingNumberPill {
@@ -19,6 +19,8 @@ export interface HeadingMapNode {
   readonly numberLabel: string | null;
   readonly numberKind?: HeadingNumberPillKind | null;
   readonly storedNumber?: StoredHeadingNumberPill | null;
+  readonly parentLine: number | null;
+  readonly siblingLines: { up: number | null; down: number | null };
   readonly children: HeadingMapNode[];
 }
 
@@ -30,6 +32,8 @@ export interface HeadingMapDocumentNode {
   readonly level: 0;
   readonly title: string;
   readonly numberLabel: null;
+  readonly parentLine: null;
+  readonly siblingLines: { up: null; down: null };
   readonly numberKind?: null;
   readonly storedNumber?: null;
   readonly children: HeadingMapNode[];
@@ -39,7 +43,7 @@ export type HeadingMapTreeNode = HeadingMapNode | HeadingMapDocumentNode;
 
 /** The document is a view-only root, including when it has no headings. */
 export function createHeadingMapDocument(title: string, children: HeadingMapNode[]): HeadingMapDocumentNode {
-  return { id: HEADING_MAP_DOCUMENT_ID, line: 0, level: 0, title, numberLabel: null, children };
+  return { id: HEADING_MAP_DOCUMENT_ID, line: 0, level: 0, title, numberLabel: null, parentLine: null, siblingLines: { up: null, down: null }, children };
 }
 
 /** Initial overview follows structural depth, including notes that skip heading levels. */
@@ -64,9 +68,9 @@ function withoutBlockId(value: string): string {
   return value.replace(TRAILING_BLOCK_ID, "").trim();
 }
 
-/** Build the heading-only structure used by the read-only heading mind map. */
+/** Project actionable headings through their nearest displayed ancestor. */
 export function createHeadingMap(
-  source: string,
+  sections: readonly HeadingSection[],
   options: HeadingMapOptions,
 ): HeadingMapNode[] {
   const planByLine = new Map<number, DisplayDecorationPlan[]>();
@@ -76,8 +80,19 @@ export function createHeadingMap(
     planByLine.set(item.line, linePlan);
   }
 
-  const headings = parseAtxHeadings(source);
-  const nodes = headings.map((heading, index): HeadingMapNode => {
+  const roots: HeadingMapNode[] = [];
+  const displayed = new Map<HeadingSection, HeadingMapNode | null>();
+  const previous = new Map<HeadingSection | null, HeadingMapNode | null>();
+  let index = 0;
+  for (const section of sections) {
+    const heading = section.atx;
+    const parent = section.parent === null ? null : displayed.get(section.parent);
+    if (heading == null) {
+      displayed.set(section, parent ?? null);
+      // A one-step reorder cannot jump over an undisplayed Setext sibling.
+      previous.set(section.parent, null);
+      continue;
+    }
     const linePlan = planByLine.get(heading.line) ?? [];
     const conceal = linePlan.find((item) => item.kind === "conceal");
     const virtual = linePlan.find((item) => item.kind === "virtual");
@@ -87,55 +102,29 @@ export function createHeadingMap(
       ? heading.content.slice(prefix.length).trimStart()
       : heading.content;
     const title = withoutBlockId(visible);
-    return {
-      id: options.nodeIds?.get(heading.line) ?? `heading-${index + 1}`,
+    index += 1;
+    const node: HeadingMapNode = {
+      id: options.nodeIds?.get(heading.line) ?? `heading-${index}`,
       line: heading.line,
       level: heading.level,
       title,
       numberLabel: virtual?.label ?? stored?.label ?? null,
       numberKind: virtual != null ? "virtual" : stored?.pillKind ?? null,
       storedNumber: virtual != null && stored != null ? { label: stored.label, kind: stored.pillKind } : null,
+      parentLine: section.parent?.line ?? null,
+      siblingLines: { up: null, down: null },
       children: [],
     };
-  });
-
-  const roots: HeadingMapNode[] = [];
-  const stack: HeadingMapNode[] = [];
-  for (const node of nodes) {
-    while (stack.length > 0 && (stack[stack.length - 1]?.level ?? 0) >= node.level) {
-      stack.pop();
+    (parent?.children ?? roots).push(node);
+    displayed.set(section, node);
+    const sibling = previous.get(section.parent);
+    if (sibling?.level === node.level) {
+      sibling.siblingLines.down = node.line;
+      node.siblingLines.up = sibling.line;
     }
-    const parent = stack[stack.length - 1];
-    if (parent == null) roots.push(node);
-    else parent.children.push(node);
-    stack.push(node);
+    previous.set(section.parent, node);
   }
   return roots;
-}
-
-/**
- * The neighbor of a heading within its actual parent, not its visual
- * search-filter/zoom layout. A differing heading level is not a valid move.
- */
-export function adjacentHeadingMapSibling(
-  roots: readonly HeadingMapNode[],
-  id: string,
-  direction: "up" | "down",
-): HeadingMapNode | null {
-  const search = (nodes: readonly HeadingMapNode[]): HeadingMapNode | null => {
-    const index = nodes.findIndex((node) => node.id === id);
-    if (index >= 0) {
-      const current = nodes[index];
-      const sibling = nodes[index + (direction === "up" ? -1 : 1)];
-      return current != null && sibling?.level === current.level ? sibling : null;
-    }
-    for (const node of nodes) {
-      const match = search(node.children);
-      if (match != null) return match;
-    }
-    return null;
-  };
-  return search(roots);
 }
 
 export function findHeadingMapNode(
