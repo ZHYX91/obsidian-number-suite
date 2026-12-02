@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TFile, type App } from "obsidian";
 import { NoteSaveCoordinator } from "../../src/application/note-save-coordinator";
 import { createTranslator } from "../../src/config/i18n";
 import { DEFAULT_SETTINGS } from "../../src/config/settings";
 import { clearNoteControlSessions, NoteControlPane } from "../../src/ui/note-control-modal";
 import { installDomFixture } from "./dom-fixture";
+import { fixtureProperties, mockNoteYamlApi, noteWithProperties } from "./note-properties-fixture";
 
 interface PaneInternals {
   coordinator: NoteSaveCoordinator | null;
@@ -22,23 +23,26 @@ interface PaneInternals {
 
 beforeEach(() => {
   installDomFixture();
+  mockNoteYamlApi();
   document.body.replaceChildren();
 });
+afterEach(() => vi.restoreAllMocks());
 
 function harness(initial: Record<string, unknown> = {}) {
-  let current = structuredClone(initial);
+  let current = noteWithProperties(initial);
   let failure: Error | null = null;
   let registered: TFile | null = null;
   let pendingRead: Promise<void> | null = null;
-  const write = vi.fn(async (_file: TFile, apply: (value: Record<string, unknown>) => void) => {
+  const write = vi.fn(async (_file: TFile, apply: (source: string) => string) => {
     if (failure != null) throw failure;
     if (pendingRead != null) await pendingRead;
-    apply(current);
+    current = apply(current);
+    return current;
   });
   const app = {
-    fileManager: { processFrontMatter: write },
     vault: {
-      cachedRead: vi.fn().mockResolvedValue("# Fresh"),
+      process: write,
+      cachedRead: vi.fn().mockImplementation(async () => current),
       getAbstractFileByPath: (path: string) => registered?.path === path ? registered : null,
     },
   } as unknown as App;
@@ -57,7 +61,10 @@ function harness(initial: Record<string, unknown> = {}) {
   internal.frontmatter = structuredClone(initial);
   internal.createCoordinator(file);
   return { app, pane, internal, file, host, status, write, makePane, actions,
-    current: () => current, external: (value: Record<string, unknown>) => { current = value; },
+    current: () => fixtureProperties(current), source: () => current,
+    external: (value: Record<string, unknown> | string) => {
+      current = typeof value === "string" ? value : noteWithProperties(value);
+    },
     fail: (error: Error | null) => { failure = error; },
     register: (replacement: TFile | null) => { registered = replacement; },
     deferWrite: () => {
@@ -109,6 +116,35 @@ describe("current-note pane lifecycle", () => {
       expect(coordinator.state).toBe("saved");
       expect(h.current()["number-suite"]).toEqual(["heading.virtual=true"]);
     }
+    h.pane.destroy();
+  });
+
+  it("refuses unsafe raw YAML that arrives after the write was dispatched and retains the draft", async () => {
+    const original = { "number-suite": ["heading.virtual=true"], owner: "unchanged" };
+    const h = harness(original);
+    const resume = h.deferWrite();
+    const coordinator = h.internal.coordinator!;
+    coordinator.update({ kind: "show-virtual", value: "off" });
+    const writing = coordinator.flush();
+    await Promise.resolve();
+    expect(h.write).toHaveBeenCalledOnce();
+
+    const quoted = h.source().replace("number-suite:", '"number-suite":');
+    expect(fixtureProperties(quoted)).toEqual(original);
+    h.external(quoted);
+    resume();
+    await writing;
+    expect(h.source()).toBe(quoted);
+    expect(coordinator.state).toBe("error");
+    expect(coordinator.pending).toBe(true);
+    expect(h.actions.refreshDisplay).not.toHaveBeenCalled();
+
+    const newerBody = "## Newer body\r\n\nfollow-up";
+    h.external(noteWithProperties(original, newerBody));
+    await coordinator.flush();
+    expect(h.current()).toEqual({ "number-suite": ["heading.virtual=false"], owner: "unchanged" });
+    expect(h.source().endsWith(newerBody)).toBe(true);
+    expect(coordinator.state).toBe("saved");
     h.pane.destroy();
   });
 

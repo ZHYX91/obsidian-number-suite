@@ -132,6 +132,47 @@ beforeEach(() => {
 });
 
 describe("caption context menu", () => {
+  it.each(["native", "structural"] as const)("rejects a %s caption preview when another pane has a different draft", async (entry) => {
+    const source = "| A | B |\n| --- | --- |\n| 1 | 2 |";
+    const info = fileInfo();
+    const testEditor = createEditor(source, 0);
+    const peerEditor = createEditor(source, 0);
+    const view = Object.assign(new MarkdownView(null as never), {
+      file: info.file, editor: testEditor.editor, getMode: () => "source", containerEl: { isConnected: true },
+    });
+    const peer = Object.assign(new MarkdownView(null as never), {
+      file: info.file, editor: peerEditor.editor, getMode: () => "source", containerEl: { isConnected: true },
+    });
+    const app = {
+      vault: { getAbstractFileByPath: () => info.file },
+      workspace: { getLeavesOfType: () => [{ view }, { view: peer }] },
+    } as unknown as App;
+    const testMenu = createMenu();
+    if (entry === "native") {
+      addCaptionContextMenuItemImpl(app, testMenu.menu, testEditor.editor, info, translate);
+    } else {
+      addStructuralTableCaptionContextMenuItemImpl(app, testMenu.menu, testEditor.editor, info, translate,
+        { version: "1", from: 0, to: source.length, source, path: "note.md" });
+    }
+    testMenu.click?.();
+    expect(modal.options).not.toBeNull();
+    peerEditor.setValue(`${source}\nUnsaved text in the other pane`);
+
+    expect(await modal.options?.onConfirm("Sales")).toBe(false);
+
+    expect(testEditor.transactions).toEqual([]);
+    expect(peerEditor.transactions).toEqual([]);
+    expect(testEditor.getValue()).toBe(source);
+    expect(peerEditor.getValue()).toContain("Unsaved text in the other pane");
+    expect(notices()).toEqual(["notice.stalePreview"]);
+
+    peerEditor.setValue(source);
+    expect(await modal.options?.onConfirm("Sales")).toBe(true);
+    expect(testEditor.transactions).toHaveLength(1);
+    expect(testEditor.getValue()).toBe(`Table: Sales\n\n${source}`);
+    expect(peerEditor.transactions).toEqual([]);
+  });
+
   it.each(["Figure: Alpha | Beta", "Figure: Alpha", "Figure:Alpha"])("inserts above an entire GFM table without relocating its body row: %s", async (body) => {
     const source = `| Name | Value |\n| --- | --- |\n${body}\n| Gamma | Delta |`;
     const testMenu = createMenu();

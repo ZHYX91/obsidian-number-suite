@@ -11,7 +11,7 @@ Number Suite 可在 Obsidian 的標題、題註、參照、註腳與尾註旁顯
 
 需要 Obsidian 1.12.7 或更新版本。支援桌面版與 Android；iOS 尚未驗證。
 
-1. 在 Obsidian 的「設定 → 社群外掛 → 瀏覽」搜尋 Number Suite，安裝後啟用。
+1. 在 Obsidian 的「設定 → 第三方外掛程式 → 瀏覽」搜尋 Number Suite，安裝後啟用。
 2. 手動安裝時，從同一個 [GitHub Release](https://github.com/ZHYX91/obsidian-number-suite/releases) 下載版本 ZIP，解壓後將 `number-suite` 資料夾放進 `.obsidian/plugins/`。也可以把同一版本的 `main.js`、`manifest.json` 和 `styles.css` 放進 `.obsidian/plugins/number-suite/`。
 3. 重新載入 Obsidian 並啟用外掛。請勿混用不同版本的檔案。
 

@@ -58,6 +58,40 @@ describe("heading mind-map same-parent section rearrangement", () => {
     expect(moved(source, 4, 0, "before")).toBe("## C\r\nC\r\n## A\r\nA\r\n## B\r\nB\r\n");
   });
 
+  it.each(["\n", "\r\n"])("preserves section separators and the file suffix byte for byte with %j", (eol) => {
+    for (const gap of [eol, eol.repeat(2), eol + " \t" + eol.repeat(2)]) {
+      for (const end of ["", eol, eol.repeat(2), eol + "\t"]) {
+        const first = "# A" + eol + "Body A  ";
+        const last = "# B" + eol + "Body B";
+        const note = first + gap + last + end;
+        const target = note.slice(0, note.indexOf(last)).split(eol).length - 1;
+        const swapped = last + gap + first + end;
+        expect(moved(note, 0, target, "after")).toBe(swapped);
+        expect(moved(note, target, 0, "before")).toBe(swapped);
+        expect(assessHeadingMove(note, 0, target, "inside", true)).toMatchObject({
+          resultSource: last + gap + "#" + first + end,
+        });
+      }
+    }
+  });
+
+  it("preserves whitespace inside code, mixed line endings and unrelated surrounding text", () => {
+    const first = "# A\n```\ncode  \n \t\n```";
+    const second = "# B\r\nB text  ";
+    const note = first + "\r\n\n" + second + "\n\r\n\r\n# Unrelated\nEnd";
+    expect(moved(note, 0, 6, "after")).toBe(second + "\n\r\n\r\n" + first + "\r\n\n# Unrelated\nEnd");
+  });
+
+  it("keeps the blank line that terminates an HTML block before an unrelated heading", () => {
+    const note = "# A\n<p>html</p>\n\n# X\nx\n# B\nbody";
+    expect(moved(note, 3, 0, "before")).toBe("# X\nx\n# A\n<p>html</p>\n\n# B\nbody");
+  });
+
+  it("preserves the terminating HTML gap when a section moves from an unterminated EOF", () => {
+    const note = "# A\nbody A\n\n# B\n<p>html</p>";
+    expect(moved(note, 3, 0, "before")).toBe("# B\n<p>html</p>\n\n# A\nbody A");
+  });
+
   it("never silently changes levels, parents or descendant boundaries", () => {
     const source = "# Root\n## One\n### Child\ntext\n## Two\n# Other\n## Three\n";
     expect(moved(source, 1, 2, "after")).toBeNull();

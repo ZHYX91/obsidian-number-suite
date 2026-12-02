@@ -1,14 +1,15 @@
-import { displayedMarkdown, externalMarkdownView, isExternalMarkdownPath } from "../adapters/markdown-source-binding";
+import {
+  bindSectionEditor, commitSectionMove, displayedMarkdown, externalMarkdownView, isExternalMarkdownPath, markdownPanesAtPath,
+} from "../adapters/markdown-source-binding";
 import { navigateToLine } from "../adapters/navigate-to-line";
 import { nativeHeadingsInSource, rebaseNativeHeadings, updateOutlineStructure, syntheticRowIsCurrent, type OutlineStructure } from "./native-outline-source";
 import type { HeadingNumberPillKind } from "../application/display-plan";
 import type { StoredHeadingNumberPill } from "../application/heading-map";
 import { headingNumberHint, identifyHeadingNumberPill } from "../ui/virtual-numeral";
 import { Menu, Notice, ItemView, MarkdownView, TFile, setIcon, type HeadingCache, type Plugin, type View } from "obsidian";
-import { planSameParentHeadingMove, type SameParentHeadingMove } from "../application/heading-map-reorder";
+import { planSameParentHeadingMove, type HeadingMovePlan } from "../application/heading-map-reorder";
 import { createTranslator, type Translate } from "../config/i18n";
 import type { NumberSuiteSettings } from "../config/settings";
-import { parseAtxHeadings } from "../core/heading-parser";
 import { createNativeOutlineProjection, type ExtraOutlineHeading } from "./native-outline-projection";
 
 const NUMBER_CLASS = "number-suite-native-outline-number";
@@ -56,7 +57,12 @@ interface ObservedOutline {
   readonly syntheticRows: Map<HTMLElement, string | null>;
   nativeDragging: boolean;
   drag: { file: TFile; path: string; source: string; line: number } | null;
-  preview: SameParentHeadingMove | null;
+  preview: {
+    line: number;
+    placement: "before" | "after";
+    element: HTMLElement;
+    plan: HeadingMovePlan | null;
+  } | null;
   cleanupDrag: () => void;
   warned: boolean;
   scheduled: boolean;
@@ -251,6 +257,7 @@ export class NativeOutlineEnhancer {
     this.sources.delete(path);
     this.structures.delete(path);
     for (const entry of this.observed.values()) {
+      if (entry.drag?.path === path) this.clearMove(entry);
       if (entry.nativeStructure?.path === path) entry.nativeStructure = null;
       if (entry.lastProjection?.path === path) entry.lastProjection = null;
     }
@@ -423,96 +430,97 @@ export class NativeOutlineEnhancer {
   }
 
   private rowAt(entry: ObservedOutline, target: EventTarget | null): { item: ExtraOutlineHeading; element: HTMLElement } | null {
-    if (!isOutlineRowElement(target) || target.closest(".collapse-icon, .tree-item-icon") != null) return null;
+    if (!isOutlineRowElement(target) || !entry.root.contains(target) || target.closest(".collapse-icon, .tree-item-icon") != null) return null;
     const self = target.closest(".tree-item-self");
     return outlineRows(entry.view)?.find((row) => row.element === target || row.element.contains(target)
       || (self != null && row.element.closest(".tree-item-self") === self)) ?? null;
   }
 
+  private isCurrentExtendedHeading(path: string, item: ExtraOutlineHeading): boolean {
+    const { line, offset } = item.position.start;
+    const heading = this.structures.get(path)?.native.get(line);
+    return item.__numberSuiteExtra === "extended" && item.level >= 7 && heading?.level === item.level
+      && heading.title === item.heading && heading.offset === offset;
+  }
+
   private beginMove(entry: ObservedOutline, item: ExtraOutlineHeading): boolean {
     const path = pathFor(entry.view);
-    if (path == null || isExternalMarkdownPath(path) || item.__numberSuiteExtra !== "extended") return false;
+    if (path == null || isExternalMarkdownPath(path) || !this.isCurrentExtendedHeading(path, item)) return false;
     const source = this.sources.get(path);
-    if (source == null) return false;
-    const heading = parseAtxHeadings(source).find((value) => value.line === item.position.start.line);
-    if (heading == null || heading.level !== item.level || heading.content !== item.heading) return false;
     const file = this.plugin.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile)) return false;
-    entry.drag = { file, path, source, line: heading.line };
-    entry.preview = null;
+    if (source == null || !(file instanceof TFile)) return false;
+    this.clearMove(entry);
+    entry.drag = { file, path, source, line: item.position.start.line };
     return true;
   }
 
-  private clearMove(entry: ObservedOutline): void {
-    entry.drag = null;
+  private clearPreview(entry: ObservedOutline): void {
+    const preview = entry.preview;
+    if (preview?.plan != null) preview.element.classList.remove("number-suite-outline-drop-" + preview.placement);
     entry.preview = null;
+  }
+
+  private clearMove(entry: ObservedOutline): void {
+    this.clearPreview(entry);
+    entry.drag = null;
     entry.nativeDragging = false;
-    entry.root.querySelectorAll(".number-suite-outline-drop-before, .number-suite-outline-drop-after")
-      .forEach((element) => element.classList.remove("number-suite-outline-drop-before", "number-suite-outline-drop-after"));
   }
 
   private previewMove(entry: ObservedOutline, target: EventTarget | null, clientY: number): boolean {
-    entry.root.querySelectorAll(".number-suite-outline-drop-before, .number-suite-outline-drop-after")
-      .forEach((element) => element.classList.remove("number-suite-outline-drop-before", "number-suite-outline-drop-after"));
-    entry.preview = null;
     const drag = entry.drag;
+    if (drag == null) return false;
+    if (pathFor(entry.view) !== drag.path || this.sources.get(drag.path) !== drag.source) {
+      this.clearMove(entry);
+      return false;
+    }
     const row = this.rowAt(entry, target);
-    if (drag == null || row == null || row.item.__numberSuiteExtra !== "extended"
-      || pathFor(entry.view) !== drag.path || this.sources.get(drag.path) !== drag.source) return false;
-    const heading = parseAtxHeadings(drag.source).find((value) => value.line === row.item.position.start.line);
-    if (heading == null || heading.level !== row.item.level || heading.content !== row.item.heading) return false;
+    if (row == null || !this.isCurrentExtendedHeading(drag.path, row.item)) {
+      this.clearPreview(entry);
+      return false;
+    }
+    const line = row.item.position.start.line;
     const bounds = row.element.getBoundingClientRect();
     const placement = clientY < bounds.top + bounds.height / 2 ? "before" : "after";
-    const plan = planSameParentHeadingMove(drag.source, drag.line, row.item.position.start.line, placement);
+    const previous = entry.preview;
+    const sameTarget = previous?.line === line && previous.placement === placement;
+    const plan = sameTarget ? previous.plan : planSameParentHeadingMove(drag.source, drag.line, line, placement);
+    if (!sameTarget || previous.element !== row.element) {
+      this.clearPreview(entry);
+      entry.preview = { line, placement, element: row.element, plan };
+    }
     if (plan == null) return false;
-    entry.preview = Object.freeze(plan);
-    row.element.classList.add("number-suite-outline-drop-" + placement);
+    const marker = "number-suite-outline-drop-" + placement;
+    if (!row.element.classList.contains(marker)) row.element.classList.add(marker);
     return true;
   }
 
   private async commitMove(entry: ObservedOutline): Promise<void> {
     const drag = entry.drag;
-    const plan = entry.preview;
+    const plan = entry.preview?.plan;
     this.clearMove(entry);
     if (this.stopped || drag == null || plan == null || pathFor(entry.view) !== drag.path
       || this.sources.get(drag.path) !== drag.source) return;
     const file = this.plugin.app.vault.getAbstractFileByPath(drag.path);
     if (!(file instanceof TFile) || file !== drag.file) return;
-    const matchingViews = () => this.plugin.app.workspace.getLeavesOfType("markdown")
-      .map((leaf) => leaf.view)
-      .filter((view): view is MarkdownView => view instanceof MarkdownView && view.file?.path === drag.path);
-    let editors = matchingViews();
-    // Never fall back to the unrelated active editor or Vault.modify: editor
-    // history owns the complete section move and its single undo/redo step.
-    if (editors.length === 0) {
-      const leaf = this.plugin.app.workspace.getLeaf("tab");
+    const app = this.plugin.app;
+    let panes = markdownPanesAtPath(app, drag.path);
+    if (panes.length === 0) {
+      const leaf = app.workspace.getLeaf("tab");
       await leaf.openFile(file);
-      if (this.stopped || pathFor(entry.view) !== drag.path
-        || this.sources.get(drag.path) !== drag.source
-        || this.observed.get(entry.view) !== entry
-        || this.plugin.app.vault.getAbstractFileByPath(drag.path) !== file) return;
-      editors = matchingViews();
-      if (!(leaf.view instanceof MarkdownView) || !editors.includes(leaf.view)) return;
+      if (this.stopped || pathFor(entry.view) !== drag.path || this.sources.get(drag.path) !== drag.source
+        || this.observed.get(entry.view) !== entry) return;
+      panes = markdownPanesAtPath(app, drag.path);
+      if (!panes.some((pane) => pane === leaf && pane.view.file === file)) return;
     }
-    if (editors.some((candidate) => candidate.file !== file)) return;
-    const view = editors.find((candidate) => candidate.getMode() === "source");
-    if (view == null) {
-      if (editors.length > 0) {
-        const t = this.translate ?? createTranslator(this.settings().language);
-        new Notice(t("notice.editModeRequired"));
-      }
-      return;
+    const binding = bindSectionEditor(panes.find((pane) => pane.view.getMode() === "source") ?? panes[0] ?? null);
+    const result = commitSectionMove(app, file, drag.path, binding, plan);
+    if (result === "no-editor") {
+      const t = this.translate ?? createTranslator(this.settings().language);
+      new Notice(t("notice.editModeRequired"));
     }
-    if (editors.some((candidate) => displayedMarkdown(candidate) !== plan.expectedSource)) return;
-    const editor = view.editor;
-    const source = editor.getValue();
-    if (source !== drag.source || source.slice(plan.from, plan.to) !== plan.original
-      || this.plugin.app.vault.getAbstractFileByPath(drag.path) !== file) return;
-    editor.transaction({ changes: [{
-      from: editor.offsetToPos(plan.from), to: editor.offsetToPos(plan.to), text: plan.replacement,
-    }] });
+    if (typeof result === "string") return;
     this.pendingReads.delete(drag.path);
-    this.receiveSource(drag.path, editor.getValue());
+    this.receiveSource(drag.path, result.editor.getValue());
   }
 
   private installMoveGestures(entry: ObservedOutline): () => void {
@@ -768,6 +776,9 @@ export class NativeOutlineEnhancer {
   private receiveSource(path: string, source: string): boolean {
     const previous = this.sources.get(path);
     if (previous === source) return false;
+    for (const entry of this.observed.values()) {
+      if (entry.drag?.path === path) this.clearMove(entry);
+    }
     this.sources.set(path, source);
     const prior = this.structures.get(path);
     let next: OutlineStructure;

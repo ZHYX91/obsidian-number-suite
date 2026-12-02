@@ -11,7 +11,10 @@ import {
 
 import { applyModalDirection } from "./modal-direction";
 import { navigateToLine } from "../adapters/navigate-to-line";
-import { displayedMarkdown, externalMarkdownView, isExternalMarkdownPath, readBoundMarkdownSource } from "../adapters/markdown-source-binding";
+import {
+  bindSectionEditor, commitSectionMove, displayedMarkdown, externalMarkdownView, isExternalMarkdownPath,
+  markdownSourceLeaf, readBoundMarkdownSource, type SectionEditorBinding,
+} from "../adapters/markdown-source-binding";
 import { createDisplayPlan } from "../application/display-plan";
 import { HeadingMapIdentity } from "../application/heading-map-identity";
 import { assessHeadingMove, type HeadingMovePlacement } from "../application/heading-map-reorder";
@@ -19,7 +22,6 @@ import { headingMapCollapsedForRange, type HeadingMapExpandRange } from "../appl
 import { zoomHeadingMapViewport } from "../application/heading-map-viewport";
 import {
   findHeadingMapNode,
-  adjacentHeadingMapSibling,
   createHeadingMap,
   createHeadingMapDocument,
   headingMapOverview,
@@ -43,7 +45,7 @@ import {
   toNumberingOptions,
   type NumberSuiteSettings,
 } from "../config/settings";
-import { parseAtxHeadings } from "../core/heading-parser";
+import { parseHeadingSections } from "../application/heading-sections";
 
 export const NUMBER_SUITE_HEADING_MAP_VIEW = "number-suite-heading-map";
 
@@ -65,7 +67,16 @@ interface TouchPoint {
   y: number;
 }
 
+type DropAssessment = "ready" | "unchanged" | "invalid" | "boundary";
+
 interface SectionDrag {
+  readonly binding: SectionEditorBinding | null;
+  preview?: {
+    readonly target: HeadingMapTreeNode;
+    readonly placement: HeadingMovePlacement;
+    readonly allowReparenting: boolean;
+    readonly assessment: DropAssessment;
+  };
   readonly id: string;
   readonly line: number;
   readonly source: string;
@@ -117,6 +128,8 @@ export class NumberSuiteHeadingMapView extends ItemView {
   private rearranging = false;
   private moving = false;
   private dragSource: SectionDrag | null = null;
+  private dropMarker: HTMLElement | null = null;
+  private readonly cardNodes = new WeakMap<HTMLElement, HeadingMapTreeNode>();
   private rearrangeButton: HTMLButtonElement | null = null;
   private reparentButton: HTMLButtonElement | null = null;
   private reparentModal: Modal | null = null;
@@ -226,6 +239,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     this.touchPointers.clear();
     this.pan = null;
     this.lastSource = null;
+    this.clearDropIndicators();
     this.contentEl.empty();
     this.contentEl.removeAttribute("dir");
     this.contentEl.removeAttribute("lang");
@@ -611,7 +625,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
       }
       const numbering = toNumberingOptions(settings, effective);
       const templateSources = displayTemplateSources(settings);
-      const headings = parseAtxHeadings(source);
+      const { atx: headings, sections } = parseHeadingSections(source);
       const displayPlan = effective.disabled ? [] : createDisplayPlan(headings, {
         showVirtualNumbers: effective.showVirtualNumbers,
         virtualNumberFormat: outlineHeadingFormat(settings),
@@ -624,7 +638,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
         selections: [],
         composing: false,
       });
-      this.roots = createHeadingMap(source, {
+      this.roots = createHeadingMap(sections, {
         nodeIds: this.identities.update(source, headings),
         headingDisplayPlan: displayPlan,
       });
@@ -662,6 +676,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
 
   private renderStatus(message: string): void {
     this.cancelTouchReorder();
+    this.clearDropIndicators();
     this.roots = [];
     this.selectedId = null;
     this.scopeId = null;
@@ -678,6 +693,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     const host = this.sceneHost;
     if (host == null) return;
     this.cancelTouchReorder();
+    this.clearDropIndicators();
     const previousAnchor = this.lastLayout?.nodes.find(({ node }) => node.id === this.selectedId);
     const active = host.ownerDocument.activeElement;
     const focused = this.lastLayout != null && host.contains(active) ? active : null;
@@ -775,6 +791,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
         cls: "number-suite-heading-map-card",
         attr: { "data-node-id": node.id },
       });
+      this.cardNodes.set(card, node);
       card.style.left = `${item.x}px`;
       card.style.top = `${item.y}px`;
       card.style.width = `${HEADING_MAP_CARD_WIDTH}px`;
@@ -793,16 +810,14 @@ export class NumberSuiteHeadingMapView extends ItemView {
           }
           this.moveStatusError = false;
           this.setMoveStatus();
-          this.dragSource = { id: node.id, line: node.line, source: this.lastSource,
-            path: this.currentFile.path, file: this.currentFile };
+          this.dragSource = this.captureMove(node, this.lastSource, this.currentFile);
           event.dataTransfer?.setData("text/plain", "number-suite-heading");
           if (event.dataTransfer != null) event.dataTransfer.effectAllowed = "move";
         });
         card.addEventListener("dragover", (event) => this.previewMove(event, node, card));
         card.addEventListener("dragleave", (event) => {
           const related = event.relatedTarget as Node | null;
-          if (related != null && card.contains(related)) return;
-          this.clearDropIndicators();
+          if (this.dropMarker === card && (related == null || !card.contains(related))) this.clearDropIndicators();
         });
         card.addEventListener("drop", (event) => {
           const drag = this.dragSource;
@@ -814,7 +829,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
           const valid = this.validateDrop(drag, node, placement);
           this.dragSource = null;
           if (!valid) return;
-          void this.applyMove(drag, node.line, placement, true);
+          this.applyMove(drag, node.line, placement, true);
         });
         card.addEventListener("dragend", () => {
           const cancelled = this.dragSource != null;
@@ -879,7 +894,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
       if (this.rearranging && !documentRoot) {
         const controls = card.createDiv({ cls: "number-suite-heading-map-order-controls" });
         for (const direction of ["up", "down"] as const) {
-          const neighbor = adjacentHeadingMapSibling(this.roots, node.id, direction);
+          const siblingLine = node.siblingLines[direction];
           const label = this.actions.getTranslate()(direction === "up"
             ? "headingMap.rearrange.up" : "headingMap.rearrange.down");
           const button = controls.createEl("button", {
@@ -887,19 +902,17 @@ export class NumberSuiteHeadingMapView extends ItemView {
             attr: { type: "button", "data-map-action": direction, "aria-label": label, title: label },
           });
           setIcon(button, direction === "up" ? "chevron-up" : "chevron-down");
-          button.disabled = neighbor == null || this.lastSource == null || this.moving;
+          button.disabled = siblingLine == null || this.lastSource == null || this.moving;
           button.addEventListener("focus", () => this.revealNode(node.id));
           button.addEventListener("click", (event) => {
             event.stopPropagation();
             const source = this.lastSource;
             const file = this.currentFile;
-            const path = file?.path;
-            const sibling = adjacentHeadingMapSibling(this.roots, node.id, direction);
-            if (!this.rearranging || this.moving || source == null || file == null || path == null || sibling == null) return;
+            if (!this.rearranging || this.moving || source == null || file == null || siblingLine == null
+              || findHeadingMapNode(this.roots, node.id) !== node) return;
             const placement = direction === "up" ? "before" : "after";
-            if (!this.checkMove(source, node.line, sibling.line, placement)) return;
             this.setSelection(node.id);
-            void this.applyMove({ id: node.id, line: node.line, source, path, file }, sibling.line, placement);
+            this.applyMove(this.captureMove(node, source, file), siblingLine, placement);
           });
         }
       }
@@ -964,14 +977,14 @@ export class NumberSuiteHeadingMapView extends ItemView {
       }
     };
     collect(this.roots);
-    const drag = { id: selected.id, line: selected.line, source, path: file.path, file };
+    const drag = this.captureMove(selected, source, file);
     const canMove = (target: HeadingMapNode, placement: HeadingMovePlacement): boolean => {
       const preview = assessHeadingMove(source, selected.line, target.line, placement, true);
       return preview !== null && preview !== "unchanged";
     };
     this.reparentModal?.close();
     this.reparentModal = new HeadingReparentModal(this.app, this.actions.getTranslate(), selected, targets, canMove,
-      (target, placement) => { void this.applyMove(drag, target.line, placement, true); });
+      (target, placement) => { this.applyMove(drag, target.line, placement, true); });
     this.reparentModal.open();
   }
 
@@ -995,9 +1008,8 @@ export class NumberSuiteHeadingMapView extends ItemView {
   }
 
   private clearDropIndicators(): void {
-    this.canvas?.querySelectorAll(".is-drop-before, .is-drop-after, .is-drop-inside, .is-drop-invalid").forEach((element) => {
-      element.classList.remove("is-drop-before", "is-drop-after", "is-drop-inside", "is-drop-invalid");
-    });
+    this.dropMarker?.classList.remove("is-drop-before", "is-drop-after", "is-drop-inside", "is-drop-invalid");
+    this.dropMarker = null;
   }
 
   private validateDrop(
@@ -1009,42 +1021,34 @@ export class NumberSuiteHeadingMapView extends ItemView {
       this.setMoveStatus("headingMap.rearrange.stale", true);
       return false;
     }
-    if (target.line < 0 || target.id === drag.id) {
+    if (target.id === HEADING_MAP_DOCUMENT_ID || target.id === drag.id) {
       this.setMoveStatus("headingMap.rearrange.invalid", true);
       return false;
     }
     const allowReparenting = this.actions.getSettings().allowHeadingLevelDragReparenting;
-    if (!allowReparenting) {
-      const source = findHeadingMapNode(this.roots, drag.id);
-      const parentOf = (id: string, nodes: readonly HeadingMapNode[], parent = ""): string | null => {
-        for (const node of nodes) {
-          if (node.id === id) return parent;
-          const found = parentOf(id, node.children, node.id);
-          if (found != null) return found;
-        }
-        return null;
-      };
-      if (source == null || source.level !== target.level
-        || parentOf(source.id, this.roots) !== parentOf(target.id, this.roots)) {
-        this.setMoveStatus("headingMap.rearrange.invalid", true);
-        return false;
-      }
+    const previous = drag.preview;
+    if (previous?.target === target && previous.placement === placement && previous.allowReparenting === allowReparenting) {
+      return this.reportDropAssessment(previous.assessment);
     }
-    return this.checkMove(drag.source, drag.line, target.line, placement, allowReparenting);
+
+    const source = allowReparenting ? null : findHeadingMapNode(this.roots, drag.id);
+    const invalidSibling = !allowReparenting && (source == null || source.level !== target.level
+      || source.parentLine !== target.parentLine);
+    const assessment = invalidSibling ? "invalid"
+      : assessDrop(drag.source, drag.line, target.line, placement, allowReparenting);
+    drag.preview = { target, placement, allowReparenting, assessment };
+    return this.reportDropAssessment(assessment);
   }
 
-  private checkMove(
-    source: string, line: number, target: number, placement: HeadingMovePlacement, allowReparenting = false,
-  ): boolean {
-    const move = assessHeadingMove(source, line, target, placement, allowReparenting);
-    if (move === null) this.setMoveStatus("headingMap.rearrange.boundary", true);
-    else if (move === "unchanged") this.setMoveStatus();
-    return move !== null && move !== "unchanged";
+  private reportDropAssessment(assessment: DropAssessment): boolean {
+    if (assessment === "ready") return true;
+    if (assessment === "unchanged") this.setMoveStatus();
+    else this.setMoveStatus(`headingMap.rearrange.${assessment}`, true);
+    return false;
   }
 
   private previewMove(event: DragEvent, target: HeadingMapTreeNode, card: HTMLElement): void {
     const drag = this.dragSource;
-    this.clearDropIndicators();
     if (drag == null || this.moving) return;
     event.preventDefault(); // Receive invalid drops too, to explain the refusal locally.
     if (event.dataTransfer != null) event.dataTransfer.dropEffect = "move";
@@ -1057,66 +1061,56 @@ export class NumberSuiteHeadingMapView extends ItemView {
     card: HTMLElement,
     placement: HeadingMovePlacement,
   ): void {
-    if (!this.validateDrop(drag, target, placement)) {
-      if (this.moveStatusError) card.classList.add("is-drop-invalid");
+    const valid = this.validateDrop(drag, target, placement);
+    const markerClass = valid ? `is-drop-${placement}` : "is-drop-invalid";
+    if (!valid && !this.moveStatusError) {
+      this.clearDropIndicators();
       return;
     }
-    card.classList.add(`is-drop-${placement}`);
-    card.dataset.dropAxis = this.layoutDirection === "top-to-bottom" ? "horizontal" : "vertical";
-    this.setMoveStatus(`headingMap.rearrange.${placement}`, false, { title: target.title });
+    if (this.dropMarker !== card || !card.classList.contains(markerClass)) {
+      this.clearDropIndicators();
+      this.dropMarker = card;
+      card.classList.add(markerClass);
+    }
+    if (valid) {
+      card.dataset.dropAxis = this.layoutDirection === "top-to-bottom" ? "horizontal" : "vertical";
+      this.setMoveStatus(`headingMap.rearrange.${placement}`, false, { title: target.title });
+    }
   }
 
-  private async applyMove(
+  private captureMove(node: Pick<HeadingMapNode, "id" | "line">, source: string, file: TFile): SectionDrag {
+    const leaf = this.sourceLeaf ?? markdownSourceLeaf(this.app, file, null);
+    return { id: node.id, line: node.line, source, path: file.path, file, binding: bindSectionEditor(leaf) };
+  }
+
+  private applyMove(
     drag: SectionDrag,
     targetLine: number,
     placement: HeadingMovePlacement,
     mayReparent = false,
-  ): Promise<void> {
+  ): void {
     if (this.moving || !this.rearranging || isExternalMarkdownPath(drag.path)) return;
-    if (this.lastSource !== drag.source
-      || this.currentFile !== drag.file || this.currentFile.path !== drag.path
-      || this.app.vault.getAbstractFileByPath(drag.path) !== drag.file) {
+    if (this.currentFile !== drag.file || this.lastSource !== drag.source
+      || (drag.binding != null && this.sourceLeaf != null && this.sourceLeaf !== drag.binding.leaf)) {
       this.setMoveStatus("headingMap.rearrange.stale", true);
       return;
     }
     this.moving = true;
     try {
-      const file = this.currentFile;
-      if (file == null) return;
-      const bound = await readBoundMarkdownSource(this.app, file, this.sourceLeaf);
-      if (!(bound.leaf?.view instanceof MarkdownView) || bound.leaf.view.getMode() !== "source") {
-        this.setMoveStatus("headingMap.rearrange.noEditor", true);
-        return;
-      }
-      if (this.currentFile !== file || file !== drag.file || file.path !== drag.path
-        || this.app.vault.getAbstractFileByPath(drag.path) !== file
-        || this.lastSource !== drag.source || bound.source !== drag.source
-        || !(bound.leaf?.view instanceof MarkdownView) || bound.leaf.view.file !== file) {
-        this.setMoveStatus("headingMap.rearrange.stale", true);
-        return;
-      }
-      const editor = bound.leaf.view.editor;
-      const current = editor.getValue();
-      if (current !== drag.source || bound.leaf.view.file !== file
-        || this.currentFile !== file || this.app.vault.getAbstractFileByPath(drag.path) !== file) {
-        this.setMoveStatus("headingMap.rearrange.stale", true);
-        return;
-      }
-      if (!this.rearranging) return;
       const allowReparenting = mayReparent && this.actions.getSettings().allowHeadingLevelDragReparenting;
-      if (placement === "inside" && !allowReparenting) return;
-      const plan = assessHeadingMove(current, drag.line, targetLine, placement, allowReparenting);
-      if (plan == null || plan === "unchanged" || plan.expectedSource !== current
-        || current.slice(plan.from, plan.to) !== plan.original) return;
-      // Single bounded Obsidian editor transaction = one native undo step.
-      editor.transaction({ changes: [{
-        from: editor.offsetToPos(plan.from),
-        to: editor.offsetToPos(plan.to),
-        text: plan.replacement,
-      }] });
+      const plan = assessHeadingMove(drag.source, drag.line, targetLine, placement, allowReparenting);
+      if (plan == null || plan === "unchanged") {
+        this.reportDropAssessment(plan == null ? "boundary" : "unchanged");
+        return;
+      }
+      const result = commitSectionMove(this.app, drag.file, drag.path, drag.binding, plan);
+      if (typeof result === "string") {
+        this.setMoveStatus(result === "no-editor" ? "headingMap.rearrange.noEditor" : "headingMap.rearrange.stale", true);
+        return;
+      }
       this.identities.applyMove(plan.resultSource, plan.nextHeadingLines);
       this.setMoveStatus();
-      this.sourceLeaf = bound.leaf;
+      this.sourceLeaf = result.leaf;
       this.scheduleRefresh();
     } catch (error: unknown) {
       console.error("Number Suite: could not move mind-map section", error);
@@ -1408,7 +1402,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     this.touchReorder = {
       pointerId: event.pointerId,
       start: { x: event.clientX, y: event.clientY },
-      drag: { id: node.id, line: node.line, source, path: file.path, file },
+      drag: this.captureMove(node, source, file),
       active: false,
     };
   }
@@ -1424,10 +1418,11 @@ export class NumberSuiteHeadingMapView extends ItemView {
       viewport.setPointerCapture(event.pointerId);
     }
     event.preventDefault();
-    this.clearDropIndicators();
     const hit = this.touchMoveTarget(event);
-    if (hit == null) this.setMoveStatus();
-    else this.showMoveTarget(touch.drag, hit.node, hit.card, hit.placement);
+    if (hit == null) {
+      this.clearDropIndicators();
+      this.setMoveStatus();
+    } else this.showMoveTarget(touch.drag, hit.node, hit.card, hit.placement);
     return true;
   }
 
@@ -1439,7 +1434,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     event.preventDefault();
     const hit = this.touchMoveTarget(event);
     if (hit != null && this.validateDrop(touch.drag, hit.node, hit.placement)) {
-      void this.applyMove(touch.drag, hit.node.line, hit.placement, true);
+      this.applyMove(touch.drag, hit.node.line, hit.placement, true);
     }
   }
 
@@ -1451,7 +1446,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     const card = this.contentEl.ownerDocument.elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLElement>(".number-suite-heading-map-card");
     if (card == null || !this.canvas?.contains(card)) return null;
-    const node = this.lastLayout?.nodes.find((item) => item.node.id === card.dataset.nodeId)?.node;
+    const node = this.cardNodes.get(card);
     return node == null ? null : { card, node, placement: this.dropPlacement(event, card) };
   }
 
@@ -1469,6 +1464,14 @@ export class NumberSuiteHeadingMapView extends ItemView {
     if (view == null) callback();
     else view.requestAnimationFrame(callback);
   }
+}
+
+function assessDrop(
+  source: string, sourceLine: number, targetLine: number, placement: HeadingMovePlacement, allowReparenting: boolean,
+): DropAssessment {
+  const move = assessHeadingMove(source, sourceLine, targetLine, placement, allowReparenting);
+  if (move === null) return "boundary";
+  return move === "unchanged" ? "unchanged" : "ready";
 }
 
 function touchGesture(points: Iterable<TouchPoint>): {

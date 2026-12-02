@@ -13,7 +13,7 @@ import {
 } from "../config/settings";
 import { numberHeadings } from "../core/numbering-engine";
 import { numberCaptions, parseDocumentSemantics, withoutTrailingBlockId } from "../core/document-semantics";
-import { parseAtxHeadings } from "../core/heading-parser";
+import { parseHeadingSections } from "../application/heading-sections";
 import { analyzeInlineHtmlComments, scanMarkdownProtectedLines } from "../core/markdown-protection";
 
 export interface ExtraOutlineHeading extends HeadingCache {
@@ -58,7 +58,7 @@ export function createNativeOutlineProjection(
   );
   if (effective.disabled || !effective.valid) return { headings: original, numberLabels };
   const lines = scanMarkdownProtectedLines(source);
-  const headings = parseAtxHeadings(source, lines);
+  const { atx: headings, sections } = parseHeadingSections(source, lines);
   const parsedByLine = new Map(headings.map((heading) => [heading.line, heading] as const));
   // A stale core cache must never be combined with a newer editor heading
   // at the same position. Until the cache catches up, retain native Outline.
@@ -132,7 +132,7 @@ export function createNativeOutlineProjection(
       collect(node.children);
     }
   };
-  collect(createHeadingMap(source, { headingDisplayPlan: plan }));
+  collect(createHeadingMap(sections, { headingDisplayPlan: plan }));
   return {
     headings: [...original, ...extras].sort(
       (a, b) => a.position.start.offset - b.position.start.offset,

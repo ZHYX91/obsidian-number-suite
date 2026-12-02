@@ -55,6 +55,7 @@ function harness(source = "# A") {
     vault: { getAbstractFileByPath: (path: string) => files.get(path) ?? null },
     workspace: {
       getActiveViewOfType: () => active,
+      getLeavesOfType: () => openViews.map((view) => ({ view })),
       iterateAllLeaves: (callback: (leaf: { readonly view: MarkdownView }) => void) => {
         for (const openView of openViews) callback({ view: openView });
       },

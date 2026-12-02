@@ -80,6 +80,15 @@ describe("optional same-note Wiki heading link enhancement", () => {
     ]);
   });
 
+  it("retains adjacent and nested eligible links while rejecting prefixed lookalikes", () => {
+    const source = "# Heading\n@[[#Heading]] ![[#Heading]] [[[#Heading]] " +
+      "😊[[#Heading|emoji]] [[#Heading]][[#Heading]] ![[bad [[#Heading|nested]]";
+    const links = references(source, true);
+    expect(links.map((item) => source.slice(item.from).split("]]")[0] + "]]"))
+      .toEqual(["[[#Heading|emoji]]", "[[#Heading]]", "[[#Heading]]", "[[#Heading|nested]]"]);
+    expect(links.map((item) => item.targetLine)).toEqual([0, 0, 0, 0]);
+  });
+
   it("protects fenced and inline code as well as escaped Wiki lookalikes", () => {
     const source = "# Heading\n" + "\\[[#Heading]]" +
       " `[[#Heading]]`\n```md\n[[#Heading]]\n```";

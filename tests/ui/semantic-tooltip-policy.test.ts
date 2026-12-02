@@ -53,7 +53,7 @@ describe("semantic tooltip policy", () => {
   });
 
   it("keeps a long tooltip readable while scrolling by pointer or keyboard and dismisses on Escape", () => {
-    const app = { workspace: { iterateAllLeaves: () => undefined, on: () => ({}) } } as unknown as App;
+    const app = { workspace: { containerEl: document.body, iterateAllLeaves: () => undefined, on: () => ({}) } } as unknown as App;
     const component = new Component();
     component.load();
     const controller = new SemanticTooltipController(app);
@@ -83,7 +83,7 @@ describe("semantic tooltip policy", () => {
   });
 
   it("honors the global tooltip toggle even when stale metadata remains on an image", () => {
-    const app = { workspace: { iterateAllLeaves: () => undefined } } as unknown as App;
+    const app = { workspace: { containerEl: document.body, iterateAllLeaves: () => undefined } } as unknown as App;
     const controller = new SemanticTooltipController(app, () => ({
       ...DEFAULT_SETTINGS,
       showImageCaptionTooltips: false,
@@ -104,7 +104,7 @@ describe("semantic tooltip policy", () => {
     const root = document.createElement("div");
     root.className = "markdown-source-view";
     const image = root.appendChild(document.createElement("img"));
-    const app = { workspace: { iterateAllLeaves: () => undefined } } as unknown as App;
+    const app = { workspace: { containerEl: document.body, iterateAllLeaves: () => undefined } } as unknown as App;
     const controller = new SemanticTooltipController(app, () => DEFAULT_SETTINGS);
     expect(allowed(controller, image)).toBe(false);
   });
@@ -114,7 +114,7 @@ describe("semantic tooltip policy", () => {
 describe("semantic tooltip document lifetime", () => {
   it("releases each closed popout while retaining the main document and permitting reopen", () => {
     const handlers = new Map<string, (...args: unknown[]) => void>();
-    const app = { workspace: { iterateAllLeaves: () => undefined, on: (name: string, callback: (...args: unknown[]) => void) => {
+    const app = { workspace: { containerEl: document.body, iterateAllLeaves: () => undefined, on: (name: string, callback: (...args: unknown[]) => void) => {
       handlers.set(name, callback); return {};
     } } } as unknown as App;
     const component = new Component(); component.load();

@@ -17,7 +17,7 @@ import {
   type TriState,
 } from "../application/note-overrides";
 import type { Translate } from "../config/i18n";
-import { parseFrontmatterRecordFromSource } from "../config/frontmatter-source";
+import { parseFrontmatterRecordFromSource, updateNotePropertySource } from "../config/frontmatter-source";
 import { noteSchemeOptions, schemeDisplayName } from "../config/scheme-labels";
 import type { NumberSuiteSettings } from "../config/settings";
 import type { TransformOperation } from "../core/types";
@@ -118,6 +118,7 @@ export class NoteControlPane {
       });
       button.addEventListener("click", () => this.selectTab(tab));
       button.addEventListener("keydown", (event) => {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const target = event.key === "Home" ? "display" : event.key === "End" ? "edit"
           : event.key === "ArrowLeft" || event.key === "ArrowRight" ? (tab === "display" ? "edit" : "display") : null;
         if (target == null) return;
@@ -634,20 +635,21 @@ export class NoteControlPane {
         }
       };
       assertFileIdentity();
-      await app.fileManager.processFrontMatter(file, (frontmatter) => {
+      await app.vault.process(file, (source) => {
         assertFileIdentity();
-        const current = frontmatter as Record<string, unknown>;
-        const pick = (values: Record<string, unknown>): string => JSON.stringify(Object.fromEntries(
-          NOTE_OVERRIDE_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(values, key))
-            .map((key) => [key, values[key]]),
-        ));
-        if (pick(current) !== pick(expected)) {
-          throw new NoteSaveConflictError(current);
-        }
-        for (const key of NOTE_OVERRIDE_KEYS) {
-          if (Object.prototype.hasOwnProperty.call(desired, key)) current[key] = structuredClone(desired[key]);
-          else delete current[key];
-        }
+        return updateNotePropertySource(source, (current) => {
+          const pick = (values: Record<string, unknown>): string => JSON.stringify(Object.fromEntries(
+            NOTE_OVERRIDE_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(values, key))
+              .map((key) => [key, values[key]]),
+          ));
+          if (pick(current) !== pick(expected)) {
+            throw new NoteSaveConflictError(current);
+          }
+          for (const key of NOTE_OVERRIDE_KEYS) {
+            if (Object.prototype.hasOwnProperty.call(desired, key)) current[key] = structuredClone(desired[key]);
+            else delete current[key];
+          }
+        });
       });
       refreshDisplay();
     }, () => undefined);
