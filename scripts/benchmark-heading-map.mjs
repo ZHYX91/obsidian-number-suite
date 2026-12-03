@@ -8,7 +8,8 @@ const warmupCount = 3;
 
 const entry = [
   'export { parseHeadingSections } from "./src/application/heading-sections.ts";',
-  'export { createHeadingMap, headingMapOverview } from "./src/application/heading-map.ts";',
+  'export { createHeadingMap, createHeadingMapDocument, headingMapOverview } from "./src/application/heading-map.ts";',
+  'export { layoutHeadingMap } from "./src/application/heading-map-layout.ts";',
 ].join("\n");
 
 const bundled = await build({
@@ -16,7 +17,7 @@ const bundled = await build({
   bundle: true, format: "esm", platform: "node", target: "node22", write: false,
 });
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].contents).toString("base64")}`;
-const { parseHeadingSections, createHeadingMap, headingMapOverview } = await import(moduleUrl);
+const { parseHeadingSections, createHeadingMap, createHeadingMapDocument, headingMapOverview, layoutHeadingMap } = await import(moduleUrl);
 
 const lines = [];
 for (let index = 0; index < headingCount; index += 1) {
@@ -58,6 +59,15 @@ const overview = measure(() => headingMapOverview(map.value));
 assert.ok(overview.value instanceof Set);
 assert.ok(overview.value.size > 0, "mixed-depth fixture must exercise collapsed overview nodes");
 
+const documentRoot = createHeadingMapDocument("Benchmark", map.value);
+const fullLayout = measure(() => layoutHeadingMap([documentRoot], new Set()));
+assert.equal(fullLayout.value.nodes.length, headingCount + 1, "expanded layout must retain every heading");
+assert.equal(fullLayout.value.edges.length, headingCount, "expanded layout must retain every parent edge");
+
+const overviewLayout = measure(() => layoutHeadingMap([documentRoot], overview.value));
+assert.ok(overviewLayout.value.nodes.length < fullLayout.value.nodes.length,
+  "collapsed overview layout must reduce visible nodes");
+
 process.stdout.write(JSON.stringify({
   benchmark: "number-suite-heading-map-10k",
   node: process.version,
@@ -68,6 +78,8 @@ process.stdout.write(JSON.stringify({
   parse: { p50Ms: parse.p50Ms, p95Ms: parse.p95Ms, maxMs: parse.maxMs },
   map: { p50Ms: map.p50Ms, p95Ms: map.p95Ms, maxMs: map.maxMs },
   overview: { p50Ms: overview.p50Ms, p95Ms: overview.p95Ms, maxMs: overview.maxMs },
+  expandedLayout: { p50Ms: fullLayout.p50Ms, p95Ms: fullLayout.p95Ms, maxMs: fullLayout.maxMs, nodes: fullLayout.value.nodes.length, edges: fullLayout.value.edges.length },
+  collapsedOverviewLayout: { p50Ms: overviewLayout.p50Ms, p95Ms: overviewLayout.p95Ms, maxMs: overviewLayout.maxMs, nodes: overviewLayout.value.nodes.length, edges: overviewLayout.value.edges.length },
   overviewCollapsedNodes: overview.value.size,
   heapUsedBytes: process.memoryUsage().heapUsed,
 }, null, 2) + "\n");
