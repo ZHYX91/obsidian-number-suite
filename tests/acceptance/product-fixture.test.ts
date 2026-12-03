@@ -13,6 +13,9 @@ import { planChangesSource } from "../../src/core/transform";
 const fixturePath = fileURLToPath(
   new URL("../../acceptance/fixtures/Number Suite.md", import.meta.url),
 );
+const providerSource = readFileSync(new URL(
+  "../../acceptance/fixtures/.obsidian/plugins/number-suite-acceptance-provider/main.js", import.meta.url,
+), "utf8");
 
 describe("authoritative acceptance fixture", () => {
   it("contains two explicit same-line references for selective Live Preview reveal", () => {
@@ -59,10 +62,7 @@ function recoveryFixture() {
     create: vi.fn(async (name: string, source: string) => { files.set(name, source); }),
   };
   const module = { exports: undefined as unknown };
-  const source = readFileSync(new URL(
-    "../../acceptance/fixtures/.obsidian/plugins/number-suite-acceptance-provider/main.js", import.meta.url,
-  ), "utf8");
-  runInNewContext(source, {
+  runInNewContext(providerSource, {
     module, TextEncoder, crypto: webcrypto,
     require: () => ({ Plugin: class {}, Notice: class {} }),
   });
@@ -119,4 +119,146 @@ it.each([
   expect(folders.size).toBe(0);
   expect(vault.create).not.toHaveBeenCalled();
   expect(write).not.toHaveBeenCalled();
+});
+
+type FixtureFile = { path: string };
+type ProcessFixture = (file: FixtureFile, transform: (source: string) => string, options?: object) => Promise<string>;
+const h1Start = "heading.first-number.h1=";
+
+function noteSaveFixture() {
+  const controls = { path: "Controls.md" };
+  const other = { path: "Other.md" };
+  const original = { "number-suite": [h1Start + "2", "heading.skip-first.h2=4"], owner: "unchanged" };
+  const files = new Map([[controls, JSON.stringify(original)], [other, "unrelated bytes"]]);
+  let active = controls;
+  let registered = controls;
+  const process = vi.fn<ProcessFixture>(async (file, transform) => {
+    const next = transform(files.get(file)!);
+    files.set(file, next);
+    return next;
+  });
+  const vault = {
+    process,
+    getAbstractFileByPath: (path: string) => path === "Controls.md" ? registered : null,
+  };
+  const processFrontMatter = vi.fn(async (file: FixtureFile, update: (value: Record<string, unknown>) => void) => {
+    expect(vault.process).toBe(process);
+    await vault.process(file, (source) => {
+      const properties = JSON.parse(source) as Record<string, unknown>;
+      update(properties);
+      return JSON.stringify(properties);
+    });
+  });
+  const commands = new Map<string, () => void>();
+  const notices: Array<{ message: string; duration?: number; hide: () => void }> = [];
+  const module = { exports: undefined as unknown };
+  runInNewContext(providerSource, {
+    module,
+    require: () => ({
+      Plugin: class {
+        addCommand(command: { id: string; callback: () => void }): void {
+          commands.set(command.id, command.callback);
+        }
+      },
+      Notice: class {
+        readonly hide = vi.fn();
+
+        constructor(message: string, duration?: number) {
+          notices.push({ message, ...(duration === undefined ? {} : { duration }), hide: this.hide });
+        }
+      },
+    }),
+  });
+  const app = { vault, fileManager: { processFrontMatter }, workspace: { getActiveFile: () => active } };
+  const Provider = module.exports as new () => { app: typeof app; onload(): void; onunload(): void };
+  const provider = new Provider();
+  provider.app = app;
+  provider.onload();
+  return {
+    controls, other, original, files, process, vault, processFrontMatter, notices, provider,
+    arm: commands.get("conflict-next-note-save")!,
+    setTarget: (next: FixtureFile) => { active = next; },
+    replaceRegisteredFile: () => { registered = { path: controls.path }; },
+  };
+}
+
+it("injects a real saved value before the next Controls Vault.process callback only", async () => {
+  const h = noteSaveFixture();
+  h.arm();
+  const armed = h.notices.slice(-1)[0];
+  const passThrough = vi.fn((source: string) => source + " after");
+  const options = { mtime: 121 };
+  await h.vault.process(h.other, passThrough, options);
+  expect(h.process).toHaveBeenLastCalledWith(h.other, passThrough, options);
+  expect(h.process.mock.contexts.slice(-1)[0]).toBe(h.vault);
+  expect(h.processFrontMatter).not.toHaveBeenCalled();
+  expect(h.files.get(h.other)).toBe("unrelated bytes after");
+  expect(armed?.hide).not.toHaveBeenCalled();
+
+  const external = { ...h.original, "number-suite": ["heading.skip-first.h2=4", h1Start + "7"] };
+  const conflict = new Error("Number Suite note Properties changed");
+  const save = vi.fn((source: string) => {
+    if (source !== JSON.stringify(h.original)) throw conflict;
+    return JSON.stringify({ ...h.original, "number-suite": [h1Start + "3", "heading.skip-first.h2=4"] });
+  });
+  await expect(h.vault.process(h.controls, save, options)).rejects.toBe(conflict);
+  expect(save).toHaveBeenCalledExactlyOnceWith(JSON.stringify(external));
+  expect(h.process).toHaveBeenLastCalledWith(h.controls, save, options);
+  expect(h.process.mock.contexts.slice(-1)[0]).toBe(h.vault);
+  expect(h.files.get(h.controls)).toBe(JSON.stringify(external));
+  expect(h.vault.process).toBe(h.process);
+  expect(armed).toMatchObject({ message: expect.stringContaining("armed"), duration: 0 });
+  expect(armed?.hide).toHaveBeenCalledOnce();
+  expect(h.notices.slice(-1)[0]).toMatchObject({ message: expect.stringContaining("wrote H1 value 7"), duration: 0 });
+
+  await h.vault.process(h.controls, (source) => source);
+  expect(h.processFrontMatter).toHaveBeenCalledOnce();
+});
+
+it("requires an active registered Controls file and leaves other files alone", async () => {
+  const h = noteSaveFixture();
+  h.setTarget(h.other);
+  h.arm();
+  expect(h.vault.process).toBe(h.process);
+  expect(h.notices.slice(-1)[0]?.message).toContain("Open Controls");
+  h.setTarget(h.controls);
+  h.arm();
+  h.replaceRegisteredFile();
+  const bytes = h.files.get(h.controls);
+  await h.vault.process(h.controls, (source) => source);
+  expect(h.vault.process).toBe(h.process);
+  expect(h.processFrontMatter).not.toHaveBeenCalled();
+  expect(h.files.get(h.controls)).toBe(bytes);
+  expect(h.notices.slice(-1)[0]?.message).toContain("Controls changed");
+  h.arm();
+  expect(h.vault.process).toBe(h.process);
+  expect(h.notices.slice(-1)[0]?.message).toContain("Open Controls");
+});
+
+it("re-arms without stacking hooks and restores an unconsumed hook on unload", async () => {
+  const h = noteSaveFixture();
+  h.arm();
+  const first = h.notices.slice(-1)[0];
+  h.arm();
+  const second = h.notices.slice(-1)[0];
+  expect(first?.hide).toHaveBeenCalledOnce();
+  h.provider.onunload();
+  expect(second?.hide).toHaveBeenCalledOnce();
+  expect(h.vault.process).toBe(h.process);
+  await h.vault.process(h.controls, (source) => source);
+  expect(h.processFrontMatter).not.toHaveBeenCalled();
+});
+
+it("reports a failed external write without marking the fixture consumed", async () => {
+  const h = noteSaveFixture();
+  h.arm();
+  const failure = new Error("Fixture disk unavailable");
+  h.processFrontMatter.mockRejectedValueOnce(failure);
+  const save = vi.fn((source: string) => source);
+  await expect(h.vault.process(h.controls, save)).rejects.toBe(failure);
+  expect(save).not.toHaveBeenCalled();
+  expect(h.vault.process).toBe(h.process);
+  expect(h.notices.slice(-1)[0]).toMatchObject({
+    message: expect.stringContaining("could not write H1 value 7"), duration: 0,
+  });
 });
