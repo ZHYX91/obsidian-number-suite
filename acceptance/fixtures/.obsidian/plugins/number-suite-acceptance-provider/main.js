@@ -383,33 +383,51 @@ module.exports = class extends Plugin {
       id: "conflict-next-note-save",
       name: "Simulate concurrent H1 change on next note save",
       callback: () => {
-        const file = this.app.workspace.getActiveFile();
-        if (file?.path !== "Controls.md") {
+        const { fileManager, vault, workspace } = this.app;
+        const file = workspace.getActiveFile();
+        if (file?.path !== "Controls.md" || vault.getAbstractFileByPath(file.path) !== file) {
           new Notice("Open Controls before arming the conflict fixture");
           return;
         }
         this.restoreNoteSave?.();
-        const manager = this.app.fileManager;
-        const original = manager.processFrontMatter;
+        this.noteSaveNotice?.hide();
+        const armedNotice = new Notice("Conflict fixture armed for the next Controls save.", 0);
+        this.noteSaveNotice = armedNotice;
+        const report = (message) => {
+          if (this.noteSaveNotice !== armedNotice) return;
+          armedNotice.hide();
+          this.noteSaveNotice = new Notice(message, 0);
+        };
+        const original = vault.process;
         const restore = () => {
-          if (manager.processFrontMatter === wrapped) manager.processFrontMatter = original;
+          if (vault.process === wrapped) vault.process = original;
           this.restoreNoteSave = null;
         };
         const wrapped = async function (target, callback, ...args) {
           if (target !== file) return original.call(this, target, callback, ...args);
+          // FileManager also calls Vault.process. Restore before the independent write.
           restore();
-          await original.call(this, target, (values) => {
-            const entries = Array.isArray(values["number-suite"]) ? values["number-suite"] : [];
-            values["number-suite"] = [
-              ...entries.filter((value) => !String(value).startsWith("heading.first-number.h1=")),
-              "heading.first-number.h1=7",
-            ];
-          });
+          if (file.path !== "Controls.md" || vault.getAbstractFileByPath(file.path) !== file) {
+            report("Conflict fixture canceled because Controls changed before the save.");
+            return original.call(this, target, callback, ...args);
+          }
+          try {
+            await fileManager.processFrontMatter(target, (values) => {
+              const entries = Array.isArray(values["number-suite"]) ? values["number-suite"] : [];
+              values["number-suite"] = [
+                ...entries.filter((value) => !String(value).startsWith("heading.first-number.h1=")),
+                "heading.first-number.h1=7",
+              ];
+            });
+          } catch (error) {
+            report(`Conflict fixture could not write H1 value 7. ${shortText(error?.message ?? error)}`);
+            throw error;
+          }
+          report("Conflict fixture wrote H1 value 7 before the pending Controls save.");
           return original.call(this, target, callback, ...args);
         };
-        manager.processFrontMatter = wrapped;
+        vault.process = wrapped;
         this.restoreNoteSave = restore;
-        new Notice("The next Controls save will encounter a concurrent H1 value of 7");
       },
     });
     this.addCommand({
@@ -494,5 +512,7 @@ module.exports = class extends Plugin {
   onunload() {
     this.restore?.();
     this.restoreNoteSave?.();
+    this.noteSaveNotice?.hide();
+    this.noteSaveNotice = null;
   }
 };
