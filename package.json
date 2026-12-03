@@ -36,7 +36,8 @@
     "check:tools": "node scripts/check-shared-tools.mjs",
     "test:tools": "vitest run tests/scripts/shared-maintenance-tools.test.ts",
     "prebuild": "node scripts/check-runtime.mjs --build",
-    "prebuild:bundle": "node scripts/check-runtime.mjs --build"
+    "prebuild:bundle": "node scripts/check-runtime.mjs --build",
+    "bench:heading-map": "node scripts/benchmark-heading-map.mjs"
   },
   "keywords": [
     "obsidian",
