@@ -87,6 +87,29 @@
       ]
     },
     {
+      "id": "section-move-and-atomic-properties",
+      "title": "Native section moves and concurrent Properties saves preserve source",
+      "surfaces": [
+        "desktop",
+        "android-emulator"
+      ],
+      "requiredCapabilities": {
+        "desktop": [],
+        "android-emulator": [
+          "touch.drag"
+        ]
+      },
+      "steps": [
+        "Open Native outline.md in a matching Markdown editor with native Outline enhancements and virtual numbers on. Record the entire baseline source. Drag Seven Alpha after Seven Beta in native Outline with a mouse on desktop and an actual touch drag on Android. Retain the input trace and compare the changed source, then invoke one native Undo and compare the full source to baseline.",
+        "Open Heading Map from the source-bound Outline action and enable Adjust structure. Drag Eight Alpha after its same-level peer Eight Beta with a mouse on desktop and an actual touch drag on Android. Verify the changed source in the originating editor and restore it with one native Undo. On desktop, stage a conflicting draft in a second matching editor before dropping if the host can keep the two buffers distinct. Check that the drop preserves the intervening edit, capture the source, then remove only the deliberate edit. If the host synchronizes the buffers before the drop, record the stale-draft check as unverified.",
+        "Open Controls.md in Current note. Set the H1 starting number to 123 and H2 skip first to 2, commit by blur, and record the saved file and Properties. Run Simulate concurrent H1 change on next note save, enter H1 value 3, and commit by blur. Capture the provider notice confirming the write of 7, the save failure, and the on-disk file. Choose Retry and compare its saved value of 7 and draft value of 3. Discard the draft and reload to verify that 7 persists."
+      ],
+      "expected": [
+        "Each move changes only the intended section order. Prose, captions and descendants move together, peer levels and parents remain intact, and one native Undo restores the original file bytes. Desktop moves use the originating editor and a realizable conflicting draft is preserved.",
+        "The Properties conflict leaves the saved H1 value at 7 while Retry shows the draft value of 3. The on-disk Markdown body is byte-identical to its baseline and unrelated Properties, including the H2 skip, retain their saved values."
+      ]
+    },
+    {
       "id": "reference-source-and-wiki",
       "title": "Explicit reference navigation and source editing coexist with opt-in native same-file Wiki labels",
       "surfaces": [

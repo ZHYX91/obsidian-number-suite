@@ -2,6 +2,15 @@
 
 All notable changes to Number Suite are documented here.
 
+## 0.10.2 - 2026-12-05
+
+- Keep section moves in Heading Map and native Outline tied to the editor and source used for the move. Refuse to overwrite a different draft and keep the full section together in one undoable edit.
+- Recheck Number Suite Properties against the latest note text inside the save. Keep unrelated Properties and the note body, and let users review a conflicting value before applying their draft.
+- Keep modified tab shortcuts available to Obsidian in Current note, and keep switches readable next to long descriptions in narrow settings.
+- Keep heading-link numbering working in older mobile WebViews. Match installation steps to the labels used by each supported interface language.
+
+[Compare 0.10.1 and 0.10.2](https://github.com/ZHYX91/obsidian-number-suite/compare/0.10.1...0.10.2)
+
 ## 0.10.1
 
 - Check all affected notes again before completing a batch or clearing its undo record. Keep concurrent edits and retain recovery when a rollback cannot fully complete.
