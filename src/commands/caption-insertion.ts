@@ -3,12 +3,12 @@ import {
   MarkdownView,
   type App,
   type Editor,
-  type EditorChange,
   type MarkdownFileInfo,
   type Menu,
 } from "obsidian";
 
 import type { Translate } from "../config/i18n";
+import { commitConfirmedEditorPlan } from "../adapters/obsidian/editor-write";
 import {
   createCaptionInsertionPlanForTarget,
   findCaptionInsertionTarget,
@@ -29,18 +29,6 @@ function sameTarget(left: CaptionInsertionTarget, right: CaptionInsertionTarget)
     && left.action === right.action
     && left.from === right.from
     && left.to === right.to;
-}
-
-function applyChanges(
-  editor: Editor,
-  changes: readonly Readonly<{ from: number; to: number; insert: string }>[],
-): void {
-  const editorChanges: EditorChange[] = changes.map((change) => ({
-    from: editor.offsetToPos(change.from),
-    to: editor.offsetToPos(change.to),
-    text: change.insert,
-  }));
-  editor.transaction({ changes: editorChanges }, "number-suite-caption");
 }
 
 export function addCaptionContextMenuItem(
@@ -135,7 +123,10 @@ function addResolvedCaptionContextMenuItem(
             new Notice(translate("notice.stalePreview"));
             return false;
           }
-          applyChanges(editor, plan.changes);
+          if (!commitConfirmedEditorPlan(editor, plan, "number-suite-caption")) {
+            throw new Error("The editor did not apply the confirmed caption plan.");
+          }
+          if (signal?.aborted) return false;
           appliedSource = plan.result;
           new Notice(translate(target.action === "insert"
             ? "caption.notice.inserted"

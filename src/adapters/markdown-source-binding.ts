@@ -1,4 +1,5 @@
 import type { HeadingMovePlan } from "../application/heading-map-reorder";
+import { commitConfirmedEditorPlan } from "./obsidian/editor-write";
 import { MarkdownView, type App, type Editor, type TFile, type WorkspaceLeaf } from "obsidian";
 
 export function displayedMarkdown(view: MarkdownView): string {
@@ -77,8 +78,9 @@ export function commitSectionMove(
   if (view.getMode() !== "source") return "no-editor";
   if (panes.some((pane) => pane.view.file !== file || displayedMarkdown(pane.view) !== plan.expectedSource)
     || plan.expectedSource.slice(plan.from, plan.to) !== plan.original) return "stale";
-  editor.transaction({ changes: [{
-    from: editor.offsetToPos(plan.from), to: editor.offsetToPos(plan.to), text: plan.replacement,
-  }] });
+  if (!commitConfirmedEditorPlan(editor, {
+    source: plan.expectedSource, result: plan.resultSource,
+    changes: [{ from: plan.from, to: plan.to, insert: plan.replacement }],
+  })) return "stale";
   return binding;
 }

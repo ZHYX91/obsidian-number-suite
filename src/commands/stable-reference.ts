@@ -2,25 +2,27 @@ import {
   Notice,
   type App,
   type Editor,
-  type EditorChange,
   type MarkdownFileInfo,
   type MarkdownView,
   type Menu,
 } from "obsidian";
 
 import type { Translate } from "../config/i18n";
+import { commitConfirmedEditorPlan } from "../adapters/obsidian/editor-write";
 import { createStableReferencePlan, type StableReferencePlan } from "../core/stable-reference";
 import { captureSourceBinding } from "./source-binding";
 import { StableReferenceModal } from "../ui/stable-reference-modal";
 
 function applyChange(editor: Editor, plan: StableReferencePlan): void {
   if (plan.change == null) return;
-  const change: EditorChange = {
-    from: editor.offsetToPos(plan.change.from),
-    to: editor.offsetToPos(plan.change.to),
-    text: plan.change.insert,
-  };
-  editor.transaction({ changes: [change] }, "number-suite-stable-reference");
+  const change = plan.change;
+  if (!commitConfirmedEditorPlan(editor, {
+    source: plan.source,
+    result: plan.source.slice(0, change.from) + change.insert + plan.source.slice(change.to),
+    changes: [change],
+  }, "number-suite-stable-reference")) {
+    throw new Error("The editor did not apply the confirmed cross-reference plan.");
+  }
 }
 
 async function writeClipboard(text: string, owner: Window | null): Promise<void> {

@@ -136,6 +136,7 @@ Inline code, inline math, block-equation interiors and valid Markdown link desti
 - Ambiguous decimals, versions, years, dates, and measurement-like prefixes fail closed by default.
 - Writes cannot silently replace unconfirmed manual numbering.
 - Current-note confirmation must revalidate the file, view, and previewed source.
+- Numbering, captions, reference IDs and section moves succeed only when the actual editor content exactly matches the confirmed result. If the host filters or rewrites the transaction, preserve the actual content, report failure, and do not copy a reference to an unwritten ID or advance section-move state.
 - Batch work must revalidate every target, persist bounded recovery data, and stop on concurrent
   conflicts instead of overwriting them.
 - Source markers remain off by default and have a removal path that keeps visible numbers.

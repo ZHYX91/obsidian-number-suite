@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { MarkdownView, Modal, TFile, type WorkspaceLeaf } from "obsidian";
+import { MarkdownView, Modal, TFile, type EditorChange, type WorkspaceLeaf } from "obsidian";
+import { EditorState } from "@codemirror/state";
 
 vi.mock("obsidian", async (original) => ({
   ...await original<Record<string, unknown>>(),
@@ -262,9 +263,14 @@ describe("heading map write identity", () => {
     const replacement = Object.assign(Object.create(TFile.prototype) as TFile, {
       path: "Other.md", basename: "Other", extension: "md",
     });
-    const transaction = vi.fn();
+    let state = EditorState.create({ doc: source });
+    const transaction = vi.fn(({ changes }: { changes: EditorChange[] }) => {
+      state = state.update({ changes: changes.map((change) => ({
+        from: change.from.ch, to: change.to?.ch ?? change.from.ch, insert: change.text,
+      })) }).state;
+    });
     const markdown = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
-      file, getMode: () => "source", editor: { getValue: () => source, offsetToPos: (ch: number) => ({ line: 0, ch }), transaction },
+      file, getMode: () => "source", editor: { getValue: () => state.doc.toString(), offsetToPos: (ch: number) => ({ line: 0, ch }), transaction },
     });
     const leaf = { view: markdown } as unknown as WorkspaceLeaf;
     const panes = [leaf];
@@ -315,6 +321,21 @@ describe("heading map write identity", () => {
     h.view.applyMove(h.drag, 3, "after");
     expect(h.transaction).toHaveBeenCalledTimes(1);
     expect(h.transaction.mock.calls[0]?.[0].changes).toHaveLength(1);
+    expect(h.markdown.editor.getValue()).toBe("# Root\n## B\n## A\nbody\n");
+    expect(h.view.scheduleRefresh).toHaveBeenCalledOnce();
+  });
+  it("keeps a refused transaction visible and does not advance heading identities", () => {
+    const h = writeHarness();
+    h.transaction.mockImplementationOnce(() => undefined);
+    h.view.moveStatusEl = document.createElement("div");
+    vi.spyOn(h.view, "scheduleRefresh").mockImplementation(() => undefined);
+
+    h.view.applyMove(h.drag, 3, "after");
+
+    expect(h.transaction).toHaveBeenCalledOnce();
+    expect(h.markdown.editor.getValue()).toBe(source);
+    expect(h.view.moveStatusEl.textContent).toBe("headingMap.rearrange.stale");
+    expect(h.view.scheduleRefresh).not.toHaveBeenCalled();
   });
   it("commits the opted-in center drop as a single editor transaction", async () => {
     const settings = { ...DEFAULT_SETTINGS, allowHeadingLevelDragReparenting: true };
