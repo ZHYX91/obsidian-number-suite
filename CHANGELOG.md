@@ -2,6 +2,10 @@
 
 All notable changes to Number Suite are documented here.
 
+## Unreleased
+
+- Confirm the editor's actual content before reporting numbering, caption insertion, block-reference creation or section moves as successful. Refused or changed host transactions keep their actual content and do not copy references to missing blocks.
+
 ## 0.10.2 - 2026-12-05
 
 - Keep section moves in Heading Map and native Outline tied to the editor and source used for the move. Refuse to overwrite a different draft and keep the full section together in one undoable edit.

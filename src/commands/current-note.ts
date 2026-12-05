@@ -1,4 +1,6 @@
-import { App, MarkdownView, Notice, type Editor, type EditorChange } from "obsidian";
+import { App, MarkdownView, Notice } from "obsidian";
+
+import { commitConfirmedEditorPlan } from "../adapters/obsidian/editor-write";
 
 import type { Translate } from "../config/i18n";
 import type { NumberSuiteSettings } from "../config/settings";
@@ -108,22 +110,11 @@ export function runCurrentNoteOperation(
       const selected = documents[0]?.plan;
       if (documents.length !== 1 || documents[0]?.path !== path || selected !== offeredPlan) return false;
       if (selected.changes.length === 0) return;
-      applyEditorPlan(binding.editor, selected.changes);
+      if (!commitConfirmedEditorPlan(binding.editor, selected, "number-suite")) {
+        throw new Error("The editor did not apply the confirmed numbering plan.");
+      }
+      if (signal?.aborted) return;
       new Notice(translate("notice.applied", { count: selected.changes.length }));
     },
   });
-}
-
-function applyEditorPlan(
-  editor: Editor,
-  changes: readonly Readonly<{ from: number; to: number; insert: string }>[],
-): void {
-  const editorChanges: EditorChange[] = [...changes]
-    .sort((left, right) => right.from - left.from)
-    .map((change) => ({
-      from: editor.offsetToPos(change.from),
-      to: editor.offsetToPos(change.to),
-      text: change.insert,
-    }));
-  editor.transaction({ changes: editorChanges }, "number-suite");
 }

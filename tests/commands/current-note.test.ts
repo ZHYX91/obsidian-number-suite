@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EditorState } from "@codemirror/state";
 
 import { MarkdownView, Notice, TFile, type App, type EditorChange } from "obsidian";
 import * as obsidian from "obsidian";
@@ -35,14 +36,17 @@ function notices(): string[] {
 
 function harness(source = "# A") {
   const FileConstructor = TFile as unknown as new (path: string) => TFile;
-  let value = source;
+  let state = EditorState.create({ doc: source });
   let mode = "source";
   const transactions: Array<{ readonly changes: EditorChange[] }> = [];
   const editor = {
-    getValue: () => value,
+    getValue: () => state.doc.toString(),
     offsetToPos: (offset: number) => ({ line: 0, ch: offset }),
     transaction: (transaction: { readonly changes: EditorChange[] }) => {
       transactions.push(transaction);
+      state = state.update({ changes: transaction.changes.map((change) => ({
+        from: change.from.ch, to: change.to?.ch ?? change.from.ch, insert: change.text,
+      })) }).state;
     },
   };
   const view = new MarkdownView({} as never);
@@ -70,7 +74,7 @@ function harness(source = "# A") {
     setActive: (next: MarkdownView | null) => { active = next; },
     setOpenViews: (next: MarkdownView[]) => { openViews = next; },
     setMode: (next: string) => { mode = next; },
-    setValue: (next: string) => { value = next; },
+    setValue: (next: string) => { state = EditorState.create({ doc: next }); },
   };
 }
 
@@ -154,6 +158,8 @@ describe("current-note operations", () => {
 
     expect(test.transactions).toHaveLength(1);
     expect(test.transactions[0]?.changes.length).toBeGreaterThan(0);
+    expect(test.editor.getValue()).toBe("# 1 A");
+    expect(notices()).toEqual(["notice.applied"]);
   });
 
   it("rejects a preview after the editor source changes", async () => {
