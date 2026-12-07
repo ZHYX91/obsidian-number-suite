@@ -896,7 +896,7 @@
         "Open Number Suite settings and verify the existing seven tabs. On Captions, switch from note-wide to section scope, verify the level control appears, then reopen settings and confirm the setting remained selected. Restore note-wide scope. Keep this as the final scene in the run to allow the native archive to verify exact fixture bytes."
       ],
       "expected": [
-        "A real filtered transaction leaves the original editor content and keeps the failure preview available. Accepted numbering, Code caption, stable reference and heading moves apply only the confirmed changes and are independently undoable.",
+        "A fixture-refused editor transaction leaves the original editor content and keeps the failure preview available. Accepted numbering, Code caption, stable reference and heading moves apply only the confirmed changes and are independently undoable.",
         "Settings still render as seven plugin tabs with a working persisted caption scope. The closed native Vault retains the protected fixture bytes."
       ]
     }

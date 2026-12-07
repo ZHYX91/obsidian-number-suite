@@ -35,6 +35,45 @@ describe("authoritative acceptance fixture", () => {
 });
 
 const markerPath = ".obsidian-acceptance/marker.json";
+
+it("refuses one confirmed Number Suite write in the exact release fixture editor", async () => {
+  const transaction = vi.fn<(edit: { changes: unknown[] }, origin: string) => void>();
+  class FixtureView {
+    file = { path: "Release editor write.md" };
+    editor = { transaction, getValue: () => "## Release Alpha\n" };
+    getMode() { return "source"; }
+  }
+  const view = new FixtureView();
+  const marker = { kind: "obsidian-plugin-acceptance-vault", schemaVersion: 3, pluginId: "number-suite",
+    state: "runtime-ready", runtimeReadiness: { expectedPlugins: [{ id: "number-suite" }] } };
+  const app = {
+    vault: { configDir: ".obsidian", adapter: { read: async () => JSON.stringify(marker) } },
+    workspace: { getActiveViewOfType: () => view },
+  };
+  const module = { exports: undefined as unknown };
+  runInNewContext(providerSource, {
+    module,
+    require: () => ({ Plugin: class {}, Notice: class { hide() {} }, MarkdownView: FixtureView }),
+  });
+  const Provider = module.exports as new () => {
+    app: typeof app;
+    armReleaseWriteRefusal(): Promise<void>;
+    onunload(): void;
+  };
+  const provider = new Provider();
+  provider.app = app;
+  await provider.armReleaseWriteRefusal();
+  const edit = { changes: [{}] };
+  view.editor.transaction(edit, "native");
+  view.editor.transaction(edit, "number-suite");
+  expect(transaction.mock.calls).toEqual([[edit, "native"]]);
+  expect(view.editor.transaction).toBe(transaction);
+  view.editor.transaction(edit, "number-suite");
+  expect(transaction).toHaveBeenCalledTimes(2);
+  await provider.armReleaseWriteRefusal();
+  provider.onunload();
+  expect(view.editor.transaction).toBe(transaction);
+});
 const enabledPath = ".obsidian/community-plugins.json";
 const recoveryPath = ".obsidian/plugins/number-suite/recovery.json";
 const pendingPath = ".obsidian/plugins/number-suite/recovery.pending.json";
@@ -154,12 +193,8 @@ function noteSaveFixture() {
   const module = { exports: undefined as unknown };
   runInNewContext(providerSource, {
     module,
-    require: (name: string) => name === "@codemirror/state" ? {
-      EditorState: { transactionFilter: { of: (filter: unknown) => filter } },
-    } : ({
+    require: () => ({
       Plugin: class {
-        registerEditorExtension(): void {}
-
         addCommand(command: { id: string; callback: () => void }): void {
           commands.set(command.id, command.callback);
         }

@@ -298,24 +298,10 @@ async function recordNoteRendering(app, stage) {
 
 module.exports = class extends Plugin {
   onload() {
-    const { EditorState } = require("@codemirror/state");
-    this.registerEditorExtension(EditorState.transactionFilter.of((transaction) => {
-      const armed = this.armedReleaseWrite;
-      if (!armed || !transaction.docChanged || armed.view.file?.path !== RELEASE_WRITE_FIXTURE
-        || armed.view.getMode() !== "source" || armed.view.editor !== armed.editor
-        || this.app.workspace.getActiveViewOfType(MarkdownView) !== armed.view
-        || transaction.startState.doc.toString() !== armed.source) return transaction;
-      this.armedReleaseWrite = undefined;
-      queueMicrotask(() => new Notice("Acceptance fixture rejected one editor transaction.", 7000));
-      return [];
-    }));
     this.addCommand({
       id: "refuse-next-release-write",
       name: "Refuse next edit in Release editor write",
-      callback: () => this.releaseWriteFixtureView().then((view) => {
-        this.armedReleaseWrite = { view, editor: view.editor, source: view.editor.getValue() };
-        new Notice("Acceptance fixture armed for one editor write.", 5000);
-      }).catch((error) => new Notice(String(error))),
+      callback: () => this.armReleaseWriteRefusal().catch((error) => new Notice(String(error))),
     });
     for (const [id, name, anchor] of [
       ["release-code-menu", "Open release Code caption menu", "const releaseAnswer"],
@@ -510,6 +496,33 @@ module.exports = class extends Plugin {
     return view;
   }
 
+  async armReleaseWriteRefusal() {
+    const view = await this.releaseWriteFixtureView();
+    this.restoreReleaseWrite?.();
+    const { editor, file } = view;
+    const source = editor.getValue();
+    const original = editor.transaction;
+    const notice = new Notice("Acceptance fixture armed for one editor write.", 18000);
+    const restore = () => {
+      if (editor.transaction === wrapped) editor.transaction = original;
+      this.restoreReleaseWrite = undefined;
+      notice.hide();
+    };
+    const wrapped = function (transaction, origin) {
+      if (origin === "number-suite" && transaction.changes?.length) {
+        restore();
+        if (view.file === file && file.path === RELEASE_WRITE_FIXTURE && view.editor === editor
+          && view.getMode() === "source" && editor.getValue() === source) {
+          new Notice("Acceptance fixture rejected one editor transaction.", 18000);
+          return;
+        }
+      }
+      return original.call(this, transaction, origin);
+    };
+    editor.transaction = wrapped;
+    this.restoreReleaseWrite = restore;
+  }
+
   async prepareLegacyPendingRecovery() {
     if (this.preparingLegacyRecovery) throw new Error("Recovery fixture preparation is already running");
     this.preparingLegacyRecovery = true;
@@ -563,6 +576,7 @@ module.exports = class extends Plugin {
   onunload() {
     this.restore?.();
     this.restoreNoteSave?.();
+    this.restoreReleaseWrite?.();
     this.noteSaveNotice?.hide();
     this.noteSaveNotice = null;
   }
