@@ -28,13 +28,12 @@ describe("settings guide", () => {
     expect(details?.textContent).toContain(t("settings.references.nativeWiki.desc"));
   });
 
-  it("documents footnote and endnote syntax in both settings paths", () => {
+  it("documents footnote and endnote syntax in settings", () => {
     const guide = readFileSync(
       resolve(process.cwd(), "src/ui/settings/note-guide.ts"),
       "utf8",
     );
     const imperative = readFileSync(resolve(process.cwd(), "src/app/settings-tab.ts"), "utf8");
-    const declarative = readFileSync(resolve(process.cwd(), "src/ui/settings/definitions.ts"), "utf8");
     const messages = readFileSync(resolve(process.cwd(), "src/config/i18n.ts"), "utf8");
 
     expect(guide).toContain('guide.setAttribute("role", "note")');
@@ -42,7 +41,6 @@ describe("settings guide", () => {
     expect(guide).toContain("settings.notes.guide.footnote.source");
     expect(guide).toContain("settings.notes.guide.endnote.source");
     expect(imperative).toContain("renderNoteNumberingGuide(container, t)");
-    expect(declarative).toContain("renderNoteNumberingGuide(container, t)");
     expect(messages).toContain("[^detail]: 脚注内容。");
     expect(messages).toContain("[^endnote:later]: Endnote text.");
   });
@@ -53,14 +51,12 @@ describe("settings guide", () => {
       "utf8",
     );
     const imperative = readFileSync(resolve(process.cwd(), "src/app/settings-tab.ts"), "utf8");
-    const declarative = readFileSync(resolve(process.cwd(), "src/ui/settings/definitions.ts"), "utf8");
     const panel = readFileSync(resolve(process.cwd(), "src/ui/note-control-modal.ts"), "utf8");
     const messages = readFileSync(resolve(process.cwd(), "src/config/i18n.ts"), "utf8");
 
     expect(guide).toContain('guide.setAttribute("role", "note")');
     expect(guide).toContain('setIcon(icon, "info")');
     expect(imperative).toContain('renderNoteOverridesGuide(container, t, "settings")');
-    expect(declarative).toContain('renderNoteOverridesGuide(container, t, "settings")');
     expect(panel).not.toContain('renderNoteOverridesGuide(section, this.t, "panel")');
     expect(messages).toContain("Most notes do not need Number Suite Properties.");
     expect(messages).toContain("大多数笔记都不需要添加 Number Suite 属性");
@@ -68,13 +64,12 @@ describe("settings guide", () => {
     expect(messages).toContain("其他属性不变。");
   });
 
-  it("explains heading display, caption syntax, file operations, and batches in both settings paths", () => {
+  it("explains heading display, caption syntax, file operations, and batches in settings", () => {
     const guide = readFileSync(
       resolve(process.cwd(), "src/ui/settings/usage-guides.ts"),
       "utf8",
     );
     const imperative = readFileSync(resolve(process.cwd(), "src/app/settings-tab.ts"), "utf8");
-    const declarative = readFileSync(resolve(process.cwd(), "src/ui/settings/definitions.ts"), "utf8");
     const messages = readFileSync(resolve(process.cwd(), "src/config/i18n.ts"), "utf8");
 
     expect(guide).toContain('guide.setAttribute("role", "note")');
@@ -86,7 +81,6 @@ describe("settings guide", () => {
       "renderBatchOperationsGuide",
     ]) {
       expect(imperative).toContain(`${renderer}(container, t)`);
-      expect(declarative).toContain(`${renderer}(container, t)`);
     }
     expect(messages).toContain("Figure: Architecture\\n\\n![[architecture.png]]");
     expect(messages).toContain("Figure: 系统架构\\n\\n![[architecture.png]]");

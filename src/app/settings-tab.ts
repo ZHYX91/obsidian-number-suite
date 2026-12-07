@@ -17,7 +17,6 @@ import {
   type NumberSuiteSettings,
 } from "../config/settings";
 import type { SettingsSaveStatus } from "../config/settings-save-coordinator";
-import { createSettingDefinitions, virtualHeadingFormatControls, virtualHeadingFormatOptions } from "../ui/settings/definitions";
 import { renderNoteNumberingGuide } from "../ui/settings/note-guide";
 import { renderNoteOverridesGuide } from "../ui/settings/note-overrides-guide";
 import { renderSameFileReferenceGuide } from "../ui/settings/reference-guide";
@@ -33,7 +32,7 @@ import {
 } from "../ui/settings/usage-guides";
 import type NumberSuitePlugin from "./plugin";
 import type { EditableScheme } from "./scheme-editor-draft";
-import { SchemeSettingsRenderer, selectedSchemeName } from "./scheme-settings-renderer";
+import { SchemeSettingsRenderer } from "./scheme-settings-renderer";
 import { HEADING_LEVELS } from "../core/types";
 import { parseAtxHeadings } from "../core/heading-parser";
 import type { SettingsImpact } from "./settings-impact";
@@ -44,10 +43,11 @@ import {
   type SettingsControlKey,
 } from "./settings-control-contract";
 
-// Declarative settings are intentionally inactive. Non-empty definitions bypass
-// display() and remove the established seven-tab surface, degrading the settings
-// experience. Dormant definitions remain covered by tests but must not activate by default.
-const USE_NATIVE_SETTING_PAGES = false;
+const VIRTUAL_HEADING_FORMAT_CONTROLS = [
+  ["bodyHeadingNumberFormat", "settings.virtualFormat.body"],
+  ["outlineHeadingNumberFormat", "settings.virtualFormat.outline"],
+  ["referenceHeadingNumberFormat", "settings.virtualFormat.references"],
+] as const;
 
 class ResetSettingsModal extends Modal {
   constructor(
@@ -81,35 +81,14 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
   private readonly schemeDrafts = new Map<string, EditableScheme>();
   private readonly openedGuides = new Set<string>();
   private cleanup: (() => void) | null = null;
-  private imperativeVisible = false;
+  private visible = false;
 
   constructor(app: App, private readonly plugin: NumberSuitePlugin) {
     super(app, plugin);
   }
 
   override getSettingDefinitions(): SettingDefinitionItem<SettingsControlKey>[] {
-    return USE_NATIVE_SETTING_PAGES ? this.getDeclarativeSettingDefinitions() : [];
-  }
-
-  getDeclarativeSettingDefinitions(): SettingDefinitionItem<SettingsControlKey>[] {
-    this.imperativeVisible = false;
-    const t = createTranslator(this.plugin.settings.language);
-    return createSettingDefinitions({
-      t,
-      usesCaptionSections: () => this.plugin.settings.captionCountScope === "section",
-      selectedSchemeName: () => selectedSchemeName(
-        this.plugin.settings,
-        createTranslator(this.plugin.settings.language),
-      ),
-      renderSaveStatus: (setting) => {
-        setting.settingEl.empty();
-        setting.settingEl.addClass("number-suite-settings-save-row");
-        return this.renderSaveStatus(setting.settingEl, t, true);
-      },
-      renderSchemes: (container) => this.schemeRenderer(t).renderSchemes(container),
-      renderCleanupHistory: (container) => this.schemeRenderer(t).renderCleanupHistory(container),
-      openResetModal: () => this.openResetModal(t),
-    });
+    return [];
   }
 
   override getControlValue(key: string): unknown {
@@ -148,7 +127,7 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
   }
 
   override hide(): void {
-    this.imperativeVisible = false;
+    this.visible = false;
     this.cleanup?.();
     this.cleanup = null;
     this.openedGuides.clear();
@@ -156,7 +135,7 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
   }
 
   override display(): void {
-    this.imperativeVisible = true;
+    this.visible = true;
     const { containerEl } = this;
     const active = containerEl.ownerDocument.activeElement;
     const focusKey = active && containerEl.contains(active)
@@ -225,15 +204,10 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
   }
 
   private refreshSurface(): void {
-    if (this.imperativeVisible) {
-      this.display();
-      return;
-    }
-    const update = (this as unknown as { readonly update?: () => void }).update;
-    update?.call(this);
+    if (this.visible) this.display();
   }
 
-  private renderSaveStatus(container: HTMLElement, t: Translate, hideContainer = false): () => void {
+  private renderSaveStatus(container: HTMLElement, t: Translate): () => void {
     const row = container.createDiv({ cls: "number-suite-settings-save-status" });
     const message = row.createSpan();
     const retry = row.createEl("button", { text: t("settings.save.retry") });
@@ -244,7 +218,6 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
     });
     const update = (status: SettingsSaveStatus): void => {
       row.hidden = status.state === "saved";
-      if (hideContainer) container.hidden = status.state === "saved";
       const alert = status.state === "pending" || status.state === "incompatible";
       row.setAttribute("role", alert ? "alert" : "status");
       row.setAttribute("aria-live", alert ? "assertive" : "polite");
@@ -262,7 +235,6 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
     const unsubscribe = this.plugin.subscribeSettingsSaveStatus(update);
     return () => {
       unsubscribe();
-      if (hideContainer) container.hidden = false;
       retry.replaceWith(retry.cloneNode(true));
       row.remove();
     };
@@ -525,10 +497,14 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
       formats.descEl.hidden = !formats.descEl.hidden;
       info.setAttribute("aria-expanded", String(!formats.descEl.hidden));
     });
-    for (const [key, label] of virtualHeadingFormatControls) {
+    for (const [key, label] of VIRTUAL_HEADING_FORMAT_CONTROLS) {
       new Setting(container).setName(t(label)).addDropdown((dropdown) => {
         dropdown.selectEl.setAttribute("aria-label", t(label));
-        dropdown.addOptions(virtualHeadingFormatOptions(t, key === "outlineHeadingNumberFormat"))
+        dropdown.addOptions({
+          ...(key === "outlineHeadingNumberFormat" ? { "follow-body": t("settings.virtualFormat.followBody") } : {}),
+          scheme: t("settings.virtualFormat.scheme"),
+          "current-only": t("settings.virtualFormat.currentOnly"),
+        })
           .setValue(this.plugin.settings[key])
           .onChange((value) => this.updateControl(`views.${key}`, value));
       });

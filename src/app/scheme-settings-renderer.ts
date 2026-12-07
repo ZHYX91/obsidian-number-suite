@@ -107,12 +107,6 @@ export function firstAvailableScheme(settings: NumberSuiteSettings, excluding?: 
   return "hierarchical-h2";
 }
 
-export function selectedSchemeName(settings: NumberSuiteSettings, t: Translate): string {
-  if (isBuiltInSchemeId(settings.selectedSchemeId)) return builtInName(settings.selectedSchemeId, t);
-  const custom = settings.customSchemes.find((scheme) => scheme.id === settings.selectedSchemeId);
-  return custom == null ? settings.selectedSchemeId : custom.name;
-}
-
 export class SchemeSettingsRenderer {
   constructor(
     private readonly getSettings: () => NumberSuiteSettings,

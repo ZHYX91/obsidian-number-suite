@@ -2,9 +2,12 @@
 
 All notable changes to Number Suite are documented here.
 
-## Unreleased
+## 0.10.3 - 2026-12-07
 
 - Confirm the editor's actual content before reporting numbering, caption insertion, block-reference creation or section moves as successful. Refused or changed host transactions keep their actual content and do not copy references to missing blocks.
+- Simplify the settings implementation behind the existing seven tabs.
+
+[Compare 0.10.2 and 0.10.3](https://github.com/ZHYX91/obsidian-number-suite/compare/0.10.2...0.10.3)
 
 ## 0.10.2 - 2026-12-05
 

@@ -31,7 +31,7 @@ function createHost(
   return host;
 }
 
-describe("Obsidian 1.13 settings definitions", () => {
+describe("Number Suite settings controls", () => {
   it("returns focus to the language dropdown after switching direction", async () => {
     installDomFixture();
     const dropdowns = vi.spyOn(Setting.prototype, "addDropdown").mockImplementation(function (this: Setting, configure) {
@@ -87,53 +87,22 @@ describe("Obsidian 1.13 settings definitions", () => {
     expect(tab.containerEl.hasAttribute("dir")).toBe(false);
   });
 
-  it("retains the Outline settings page while the host uses custom global tabs", () => {
+  it("renders seven plugin tabs through the host settings entry", () => {
+    installDomFixture();
     const host = createHost();
     const tab = new NumberSuiteSettingTab(new App(), host as never);
-    expect(tab.getSettingDefinitions()).toEqual([]);
-    const definitions = tab.getDeclarativeSettingDefinitions();
-
-    expect(definitions.map((definition) => "type" in definition ? definition.type : undefined)).toEqual([
-      "page",
-      "page",
-      "page",
-      "page",
-      "page",
-      "page",
-      "page",
-      "page",
-    ]);
-    expect(definitions.map((definition) => "name" in definition ? definition.name : "")).toEqual([
-      "General",
-      "Heading numbering",
-      "Outline enhancements",
-      "Captions",
-      "Links & references",
-      "Footnotes & endnotes",
-      "Write and cleanup",
-      "Display & appearance",
-    ]);
-    const serialized = JSON.stringify(definitions);
-    expect(serialized).toContain('"key":"general.showVirtualNumbers"');
-    expect(serialized).toContain('"key":"general.concealStoredNumbers"');
-    expect(serialized).toContain('"key":"outline.showNumbers"');
-    expect(serialized).toContain('"key":"outline.showExtendedHeadings"');
-    expect(serialized).toContain('"key":"outline.showCaptions"');
-    expect(serialized).toContain('"key":"captions.showCaptionNumbers"');
-    expect(serialized).toContain('"key":"captions.centerFigure"');
-    expect(serialized).toContain('"key":"captions.centerTable"');
-    expect(serialized).toContain('"key":"captions.centerEquation"');
-    expect(serialized).toContain('"key":"captions.centerCode"');
-    expect(serialized).toContain('"key":"captions.figurePlacement"');
-    expect(serialized).toContain('"key":"captions.tablePlacement"');
-    expect(serialized).toContain('"key":"captions.equationPlacement"');
-    expect(serialized).toContain('"key":"captions.codePlacement"');
-    expect(serialized).toContain('"key":"captions.showImageCaptionTooltips"');
-    expect(serialized).toContain('"key":"references.showCrossReferences"');
-    expect(serialized).toContain('"key":"notes.showNoteNumbers"');
-    expect(serialized).toContain('"key":"notes.displayMode"');
-    expect(serialized).not.toContain('"key":"general.displayMode"');
-    expect(tab.containerEl.querySelector("[role=tablist]")).toBeNull();
+    tab.display();
+    try {
+      expect(tab.getSettingDefinitions()).toEqual([]);
+      expect([...tab.containerEl.querySelectorAll('[role="tab"]')].map(({ id }) => id)).toEqual(
+        ["general", "headings", "captions", "references", "notes", "cleanup", "views"]
+          .map((id) => `number-suite-settings-tab-${id}`),
+      );
+      expect(tab.containerEl.querySelector('[role="tab"][aria-selected="true"]')?.id)
+        .toBe("number-suite-settings-tab-general");
+    } finally {
+      tab.hide();
+    }
   });
 
   it("loads previous preferences and persists virtual number formats through display controls", async () => {
@@ -145,7 +114,6 @@ describe("Obsidian 1.13 settings definitions", () => {
     const tab = new NumberSuiteSettingTab(new App(), host as never);
     for (const key of ["bodyHeadingNumberFormat", "outlineHeadingNumberFormat", "referenceHeadingNumberFormat"] as const) {
       const control = `views.${key}`;
-      expect(JSON.stringify(tab.getDeclarativeSettingDefinitions())).toContain(`"key":"${control}"`);
       await tab.setControlValue(control, "current-only");
       expect(host.saveSettings).toHaveBeenLastCalledWith(host.settings, "display");
       expect(sanitizeSettings(host.settings)[key]).toBe("current-only");
@@ -173,18 +141,11 @@ describe("Obsidian 1.13 settings definitions", () => {
   it("retains the selected section level when switching back to note-wide caption counts", async () => {
     const host = createHost();
     const tab = new NumberSuiteSettingTab(new App(), host as never);
-    const page = tab.getDeclarativeSettingDefinitions().find((item) => "type" in item && item.type === "page" && item.name === "Captions");
-    const level = page != null && "items" in page && Array.isArray(page.items)
-      ? page.items.find((item) => "control" in item && item.control.key === "captions.sectionLevel") : undefined;
-    const isVisible = level != null && "visible" in level && typeof level.visible === "function" ? level.visible : undefined;
-    expect(isVisible?.()).toBe(false);
     expect(tab.getControlValue("captions.countScope")).toBe("note");
     expect(tab.getControlValue("captions.sectionLevel")).toBe("1");
     await tab.setControlValue("captions.countScope", "section");
-    expect(isVisible?.()).toBe(true);
     await tab.setControlValue("captions.sectionLevel", "9");
     await tab.setControlValue("captions.countScope", "note");
-    expect(isVisible?.()).toBe(false);
     expect(host.settings.captionSectionLevel).toBe(9);
     await expect(tab.setControlValue("captions.sectionLevel", "10")).rejects.toThrow();
     await expect(tab.setControlValue("captions.countScope", "unknown")).rejects.toThrow();

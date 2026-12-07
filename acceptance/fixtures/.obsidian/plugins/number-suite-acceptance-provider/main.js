@@ -1,5 +1,7 @@
-const { Plugin, Modal, Notice, MarkdownView } = require("obsidian");
+const { Plugin, Menu, Modal, Notice, MarkdownView } = require("obsidian");
+const { EditorState } = require("@codemirror/state");
 
+const RELEASE_WRITE_FIXTURE = "Release editor write.md";
 const OBSERVATION_DIRECTORY = ".obsidian/plugins/number-suite-acceptance-provider/observations";
 const MAX_SOURCE_BYTES = 1024 * 1024;
 const MAX_OBSERVATION_BYTES = 512 * 1024;
@@ -297,6 +299,42 @@ async function recordNoteRendering(app, stage) {
 
 module.exports = class extends Plugin {
   onload() {
+    this.registerEditorExtension(EditorState.transactionFilter.of((transaction) => {
+      const armed = this.armedReleaseWrite;
+      if (!armed || !transaction.docChanged || armed.view.file?.path !== RELEASE_WRITE_FIXTURE
+        || armed.view.getMode() !== "source" || armed.view.editor !== armed.editor
+        || this.app.workspace.getActiveViewOfType(MarkdownView) !== armed.view
+        || transaction.startState.doc.toString() !== armed.source) return transaction;
+      this.armedReleaseWrite = undefined;
+      queueMicrotask(() => new Notice("Acceptance fixture rejected one editor transaction.", 7000));
+      return [];
+    }));
+    this.addCommand({
+      id: "refuse-next-release-write",
+      name: "Refuse next edit in Release editor write",
+      callback: () => this.releaseWriteFixtureView().then((view) => {
+        this.armedReleaseWrite = { view, editor: view.editor, source: view.editor.getValue() };
+        new Notice("Acceptance fixture armed for one editor write.", 5000);
+      }).catch((error) => new Notice(String(error))),
+    });
+    for (const [id, name, anchor] of [
+      ["release-code-menu", "Open release Code caption menu", "const releaseAnswer"],
+      ["release-heading-menu", "Open release heading reference menu", "Release Alpha"],
+    ]) {
+      this.addCommand({
+        id,
+        name,
+        callback: () => this.releaseWriteFixtureView().then((view) => {
+          const offset = view.editor.getValue().indexOf(anchor);
+          if (offset < 0) throw new Error("Release fixture anchor is missing");
+          view.editor.setCursor(view.editor.offsetToPos(offset + 1));
+          const menu = new Menu();
+          this.app.workspace.trigger("editor-menu", menu, view.editor, view);
+          const rect = view.contentEl.getBoundingClientRect();
+          menu.showAtPosition({ x: rect.left + 35, y: rect.top + 90 });
+        }).catch((error) => new Notice(String(error))),
+      });
+    }
     for (const stage of NOTE_RENDERING_STAGES) {
       this.addCommand({
         id: `record-note-rendering-${stage}`,
@@ -457,6 +495,19 @@ module.exports = class extends Plugin {
         new Notice("Next preview apply will wait 20 seconds (acceptance fixture)");
       },
     });
+  }
+
+  async releaseWriteFixtureView() {
+    const { vault, workspace } = this.app;
+    const marker = JSON.parse(await vault.adapter.read(".obsidian-acceptance/marker.json"));
+    const view = workspace.getActiveViewOfType(MarkdownView);
+    if (vault.configDir !== ".obsidian" || marker?.kind !== "obsidian-plugin-acceptance-vault"
+      || marker.schemaVersion !== 3 || marker.pluginId !== "number-suite" || marker.state !== "runtime-ready"
+      || !marker.runtimeReadiness?.expectedPlugins?.some(({ id }) => id === "number-suite")
+      || view?.file?.path !== RELEASE_WRITE_FIXTURE || view.getMode() !== "source") {
+      throw new Error("Open Release editor write in the isolated acceptance editor.");
+    }
+    return view;
   }
 
   async prepareLegacyPendingRecovery() {

@@ -876,6 +876,29 @@
         "Write and Renumber refuse the complete note when any generated Roman counter exceeds 3999; the valid boundary still writes and cleans up through the default known-template path in both cases.",
         "The real host positive control restores a normal batch. Fault-injected rollback notices and retained snapshots are source-test evidence unless a separate actual host fault is observed; no private product API is used to supply a verdict."
       ]
+    },
+    {
+      "id": "release-editor-write-confirmations",
+      "title": "Verify accepted and refused editor writes and the seven settings tabs",
+      "surfaces": [
+        "desktop",
+        "android-emulator"
+      ],
+      "requiredCapabilities": {
+        "desktop": [],
+        "android-emulator": []
+      },
+      "steps": [
+        "Open Release editor write.md in editing view. Invoke Write numbers to current note and confirm the preview. Observe numbered Alpha and Beta and an unchanged body, then undo once. With the original text restored, arm Refuse next edit in Release editor write from the acceptance provider. Repeat the command and confirm. Observe the fixture's refusal and the product preview error, with no applied number or success notice. Close the refused preview.",
+        "Invoke Open release Code caption menu from the acceptance provider, which opens the actual Number Suite editor context actions at the fenced fixture code. Choose Add Code caption, confirm the preview, verify the resulting Code caption and one Undo to restore the original. Use the on-screen editor Undo on Android if needed.",
+        "Invoke Open release heading reference menu, choose Copy cross-reference, and confirm. Verify that one block ID appears for Release Alpha and that Number Suite reports the copy. Undo once and verify the block ID is gone. Do not paste into the fixture.",
+        "Open the real Heading Map and enable Adjust structure. Move Alpha after Beta using the visible section move control for that heading. Verify the complete Alpha body and code block follow it. Return to the source editor and undo once.",
+        "Open Number Suite settings and verify the existing seven tabs. On Captions, switch from note-wide to section scope, verify the level control appears, then reopen settings and confirm the setting remained selected. Restore note-wide scope. Keep this as the final scene in the run to allow the native archive to verify exact fixture bytes."
+      ],
+      "expected": [
+        "A real filtered transaction leaves the original editor content and keeps the failure preview available. Accepted numbering, Code caption, stable reference and heading moves apply only the confirmed changes and are independently undoable.",
+        "Settings still render as seven plugin tabs with a working persisted caption scope. The closed native Vault retains the protected fixture bytes."
+      ]
     }
   ]
 }

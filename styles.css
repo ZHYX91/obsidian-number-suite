@@ -253,7 +253,6 @@
 }
 
 .number-suite-settings-save-status[hidden],
-.number-suite-settings-save-row[hidden],
 .number-suite-settings-save-status button[hidden] {
   display: none !important;
 }
