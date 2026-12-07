@@ -154,8 +154,12 @@ function noteSaveFixture() {
   const module = { exports: undefined as unknown };
   runInNewContext(providerSource, {
     module,
-    require: () => ({
+    require: (name: string) => name === "@codemirror/state" ? {
+      EditorState: { transactionFilter: { of: (filter: unknown) => filter } },
+    } : ({
       Plugin: class {
+        registerEditorExtension(): void {}
+
         addCommand(command: { id: string; callback: () => void }): void {
           commands.set(command.id, command.callback);
         }

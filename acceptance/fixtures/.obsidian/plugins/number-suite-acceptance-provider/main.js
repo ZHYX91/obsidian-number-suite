@@ -1,5 +1,4 @@
 const { Plugin, Menu, Modal, Notice, MarkdownView } = require("obsidian");
-const { EditorState } = require("@codemirror/state");
 
 const RELEASE_WRITE_FIXTURE = "Release editor write.md";
 const OBSERVATION_DIRECTORY = ".obsidian/plugins/number-suite-acceptance-provider/observations";
@@ -299,6 +298,7 @@ async function recordNoteRendering(app, stage) {
 
 module.exports = class extends Plugin {
   onload() {
+    const { EditorState } = require("@codemirror/state");
     this.registerEditorExtension(EditorState.transactionFilter.of((transaction) => {
       const armed = this.armedReleaseWrite;
       if (!armed || !transaction.docChanged || armed.view.file?.path !== RELEASE_WRITE_FIXTURE
