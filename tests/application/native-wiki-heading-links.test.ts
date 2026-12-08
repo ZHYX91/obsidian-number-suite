@@ -94,4 +94,20 @@ describe("optional same-note Wiki heading link enhancement", () => {
       " `[[#Heading]]`\n```md\n[[#Heading]]\n```";
     expect(references(source, true)).toEqual([]);
   });
+
+  it.each(["!", "@"])("uses backslash parity for the %s prefix before a native Wiki link", (prefix) => {
+    for (const slashes of [1, 2, 3, 4]) {
+      const source = "# Heading\n" + "\\".repeat(slashes) + prefix + "[[#Heading|chapter]]";
+      const links = references(source, true);
+      expect(links.map((item) => ({ from: item.from, label: item.label })))
+        .toEqual(slashes % 2 === 1 ? [{ from: source.indexOf("[[#"), label: "1" }] : []);
+    }
+  });
+
+  it("uses backslash parity at the Wiki opener itself", () => {
+    for (const slashes of [1, 2, 3, 4]) {
+      const source = "# Heading\n" + "\\".repeat(slashes) + "[[#Heading]]";
+      expect(references(source, true).map((item) => item.label)).toEqual(slashes % 2 === 0 ? ["1"] : []);
+    }
+  });
 });

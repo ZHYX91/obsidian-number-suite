@@ -190,7 +190,9 @@ function nativeWikiHeadingLinks(snapshot: SemanticSnapshot, isSameFile?: (filePa
     const masked = maskInlineProtectedSyntax(line.inlineMaskedText ?? line.commentMaskedText);
     pattern.lastIndex = 0;
     for (let match = pattern.exec(masked); match !== null; match = pattern.exec(masked)) {
-      if ("@![".includes(masked[match.index - 1] ?? "\0")) {
+      const prefix = match.index - 1;
+      if (masked[prefix] === "["
+        || ("@!".includes(masked[prefix] ?? "\0") && !isMarkdownSourceEscaped(line.text, prefix))) {
         // Keep searching inside a rejected outer link, just as the original
         // prefix assertion did, without unsupported mobile lookbehind syntax.
         pattern.lastIndex = match.index + 1;

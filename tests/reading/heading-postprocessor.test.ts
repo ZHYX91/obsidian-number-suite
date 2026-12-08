@@ -1189,6 +1189,31 @@ describe("HeadingReadingProcessor", () => {
     processor.dispose();
   });
 
+  it.each(["!", "@"])("keeps an escaped %s before a numbered native Wiki link", async (prefix) => {
+    const source = "# Heading\n\n\\" + prefix + "[[#Heading|chapter]]";
+    const { processor, context, container } = harness(source, settings({
+      showVirtualNumbers: true, enhanceNativeWikiHeadingLinks: true, selectedSchemeId: "hierarchical",
+    }));
+    container.innerHTML = '<h1>Heading</h1><p></p>';
+    const paragraph = container.querySelector("p")!;
+    paragraph.append(prefix);
+    const link = document.createElement("a");
+    link.className = "internal-link";
+    link.dataset.href = "#Heading";
+    link.textContent = "chapter";
+    paragraph.append(link);
+
+    await processor.process(container, context);
+
+    expect(link.textContent).toBe("1 chapter");
+    expect(link.dataset.href).toBe("#Heading");
+    expect(paragraph.textContent).toBe(prefix + "1 chapter");
+    expect(link.classList.contains("number-suite-reference-pill")).toBe(false);
+    cleanupNumberSuiteReadingDom(container);
+    expect(paragraph.textContent).toBe(prefix + "chapter");
+    processor.dispose();
+  });
+
   it("keeps an unaliased Wiki label's stored prefix reversible while preserving native links", async () => {
     const source = "# 1 Stored\n\n[[#1 Stored]] [[#1 Stored|alias]]";
     const { processor, context, container } = harness(source, settings({

@@ -2,6 +2,10 @@
 
 All notable changes to Number Suite are documented here.
 
+## Unreleased
+
+- Keep optional same-note Wiki heading numbers visible when a literal `!` or `@` before the link is escaped. Continue treating unescaped embeds and stable references separately.
+
 ## 0.10.3 - 2026-12-07
 
 - Confirm the editor's actual content before reporting numbering, caption insertion, block-reference creation or section moves as successful. Refused or changed host transactions keep their actual content and do not copy references to missing blocks.
