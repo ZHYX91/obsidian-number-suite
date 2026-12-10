@@ -969,6 +969,30 @@ describe("heading map interactions", () => {
     expect(subject.scale).toBe(2.5);
   });
 
+  it("keeps a focused card control visible as the host resizes the pane", async () => {
+    const view = await openMap("# Root\n## Child");
+    vi.useFakeTimers();
+    document.body.append(view.contentEl);
+    onTestFinished(() => view.contentEl.remove());
+    const subject = view as unknown as Subject;
+    subject.offsetX = 0;
+    subject.offsetY = 0;
+    let visible = new DOMRect(8, 32, 700, 500);
+    subject.viewport.getBoundingClientRect = () => visible;
+    const control = view.contentEl.querySelector<HTMLButtonElement>(".is-document [data-map-action=children]")!;
+    control.getBoundingClientRect = () => new DOMRect(484 + subject.offsetX, 473 + subject.offsetY, 44, 44);
+    control.focus();
+    expect([subject.offsetX, subject.offsetY]).toEqual([0, 0]);
+
+    visible = new DOMRect(8, 151, 320, 117);
+    subject.onResize();
+    vi.advanceTimersByTime(20);
+
+    expect(document.activeElement).toBe(control);
+    expect(control.getBoundingClientRect().right).toBe(visible.right);
+    expect(control.getBoundingClientRect().bottom).toBe(visible.bottom);
+  });
+
   it("retains the same card control across refreshes without stealing focus from the search field", async () => {
     const view = await openMap("# Root\n## A");
     document.body.append(view.contentEl);

@@ -280,7 +280,14 @@ export class NumberSuiteHeadingMapView extends ItemView {
   }
 
   override onResize(): void {
-    if (this.needsInitialFit) this.requestFrame(() => this.fitInitialView());
+    const active = this.canvas?.ownerDocument.activeElement?.closest<HTMLButtonElement>("[data-map-action]");
+    const focusedControl = active != null && this.canvas?.contains(active) ? active : null;
+    if (!this.needsInitialFit && focusedControl == null) return;
+    this.requestFrame(() => {
+      this.fitInitialView();
+      if (focusedControl != null && this.canvas?.contains(focusedControl)
+        && focusedControl.ownerDocument.activeElement === focusedControl) this.revealControl(focusedControl);
+    });
   }
 
   showFile(
