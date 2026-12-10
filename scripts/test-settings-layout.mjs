@@ -215,6 +215,29 @@ try {
         if (hasTouch) assert.ok(expanded.targetHeight >= 44, "Expanded graph options keep touch targets at 44px");
         await options.press("Enter");
       }
+      const moveSection = graphPage.getByRole("button", { name: "Move section", exact: true });
+      for (const input of [
+        { width: 260, height: 150, font: 16, text: "Drop on the center of a heading to make it the parent, or on an edge to insert beside it. This edits Markdown and can be undone." },
+        { width: 240, height: hasTouch ? 170 : 120, font: 20, text: "In der Mitte wird die Überschrift zum übergeordneten Abschnitt, am Rand wird davor oder danach eingefügt. Die Markdown-Änderung lässt sich rückgängig machen." },
+      ]) {
+        await moveSection.blur();
+        await pane.evaluate((element, testCase) => {
+          element.style.width = testCase.width + "px";
+          element.style.height = testCase.height + "px";
+          element.style.setProperty("--font-ui-small", testCase.font + "px");
+          element.querySelector(".number-suite-heading-map-move-status").textContent = testCase.text;
+          element.querySelector("main").scrollTop = 0;
+        }, input);
+        await moveSection.focus();
+        const target = await toolbar.evaluate((element) => {
+          const control = document.activeElement.getBoundingClientRect();
+          const bounds = element.getBoundingClientRect();
+          const visible = control.top >= bounds.top - 1 && control.bottom <= bounds.bottom + 1;
+          return { control: control.height, available: bounds.height, visible };
+        });
+        assert.ok(target.control >= (hasTouch ? 44 : 30) && target.visible,
+          `Long move feedback must leave a full target at ${input.width}×${input.height}: ${JSON.stringify(target)}`);
+      }
     } finally { await graphPage.close(); }
   }
   await page.setContent(`<!doctype html><style>button { white-space: nowrap; font: 16px system-ui } main { width: 260px }</style>

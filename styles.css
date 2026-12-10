@@ -1394,7 +1394,7 @@
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  max-block-size: 55%;
+  max-block-size: max(45px, 55%);
   position: relative;
   z-index: 10;
 }
@@ -1402,7 +1402,7 @@
 .number-suite-heading-map-toolbar {
   container: number-suite-map-toolbar / inline-size;
   flex: 0 1 auto;
-  min-block-size: 0;
+  min-block-size: 44px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   position: relative;
@@ -1903,9 +1903,10 @@
 .number-suite-heading-map-card.is-drop-invalid { outline: 2px dashed var(--text-error); outline-offset: 3px; }
 .number-suite-heading-map-move-status {
   color: var(--text-accent);
-  flex: none;
+  flex: 0 1 auto;
   font-size: var(--font-ui-small);
   max-block-size: 3.5em;
+  min-block-size: 0;
   overflow-wrap: anywhere;
   overflow-y: auto;
   padding-inline: 8px;

@@ -937,9 +937,10 @@ describe("heading map interactions", () => {
     expect(current()?.textContent).toBe("Alpha");
     subject.setScaleAt(0.5, 0, 0);
     const reset = view.contentEl.querySelector<HTMLButtonElement>(".number-suite-heading-map-scale")!;
-    expect(reset.getAttribute("aria-label")).toBe("headingMap.focusSelection");
+    expect(reset.getAttribute("aria-label")).toBe("50%. headingMap.focusSelection");
     reset.click();
     expect(subject.scale).toBe(1);
+    expect(reset.getAttribute("aria-label")).toBe("100%. headingMap.focusSelection");
     search.value = "missing";
     search.dispatchEvent(new Event("input"));
     expect(previous?.disabled).toBe(true);

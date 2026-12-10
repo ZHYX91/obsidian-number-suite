@@ -404,10 +404,6 @@ export class BatchExecution {
         return replacement;
       });
       if (!bindingIsCompatible()) throw new BatchChangedError();
-      if (mode === "rollback") {
-        const restored = await this.app.vault.read(item.file);
-        if (restored !== replacement || !bindingIsCompatible()) throw new BatchChangedError();
-      }
     } catch (error) {
       if (replacementAccepted) throw new BatchWriteUncertainError(error);
       throw error;
@@ -418,17 +414,36 @@ export class BatchExecution {
     replacements: readonly BoundBatchFile[],
     mode: "apply" | "undo",
   ): Promise<readonly BatchRollbackResult[]> {
-    const results: BatchRollbackResult[] = [];
-    for (const item of [...replacements].reverse()) {
+    const reversed = [...replacements].reverse();
+    const failures = new Map<string, BatchRollbackResult>();
+    for (const item of reversed) {
       try {
         await this.replaceBoundExactly(item, item.after, item.before, "rollback");
-        results.push({ path: item.path, status: "restored" });
       } catch (error) {
-        results.push({
+        failures.set(item.path, {
           path: item.path,
           status: error instanceof BatchWriteUncertainError ? "uncertain" : "failed",
           error,
         });
+      }
+    }
+    // Verify after all compensation writes. A host save or sync during a later
+    // write can change a file that an earlier callback appeared to restore.
+    const results: BatchRollbackResult[] = [];
+    for (const item of reversed) {
+      const failure = failures.get(item.path);
+      if (failure != null) {
+        results.push(failure);
+        continue;
+      }
+      try {
+        if (!batchFileIsCurrent(this.app, item.file, item.path)
+          || await this.app.vault.read(item.file) !== item.before
+          || !batchFileIsCurrent(this.app, item.file, item.path)
+          || !this.openMarkdownViewsCompatible(item, item.after, item.before)) throw new BatchChangedError();
+        results.push({ path: item.path, status: "restored" });
+      } catch (error) {
+        results.push({ path: item.path, status: "uncertain", error });
       }
     }
     for (const result of results) {

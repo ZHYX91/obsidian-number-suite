@@ -575,10 +575,9 @@ export class NumberSuiteHeadingMapView extends ItemView {
     const value = `${Math.round(this.scale * 100)}%`;
     if (this.scaleLabel.textContent !== value) this.scaleLabel.setText(value);
     const label = this.actions.getTranslate()(this.selectedId == null ? "headingMap.actualSize" : "headingMap.focusSelection");
-    if (this.scaleLabel.title !== label) {
-      this.scaleLabel.title = label;
-      this.scaleLabel.setAttribute("aria-label", label);
-    }
+    if (this.scaleLabel.title !== label) this.scaleLabel.title = label;
+    const accessibleLabel = `${value}. ${label}`;
+    if (this.scaleLabel.getAttribute("aria-label") !== accessibleLabel) this.scaleLabel.setAttribute("aria-label", accessibleLabel);
   }
 
   private showDocument(): void {
