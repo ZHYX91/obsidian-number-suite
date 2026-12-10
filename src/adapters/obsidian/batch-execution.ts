@@ -9,6 +9,7 @@ import type { TransformOperation, TransformPlan } from "../../core/types";
 import { displayedMarkdown } from "../markdown-source-binding";
 import { withBatchSettlement } from "./batch-settlement";
 import { batchFileIsCurrent, isBatchPathExcluded, openBatchMarkdownViews } from "./batch-sources";
+import { recoverySnapshotByteLimit } from "./recovery-store";
 
 export interface BatchPersistence {
   ensureLoaded(): Promise<void>;
@@ -191,7 +192,7 @@ export class BatchExecution {
       }))),
     };
     const limit = this.getSettings().batchBackupLimitMb;
-    const size = new TextEncoder().encode(JSON.stringify(pendingSnapshot)).byteLength;
+    const size = recoverySnapshotByteLimit(pendingSnapshot);
     if (size > limit * 1024 * 1024) return { status: "too-large", limit };
     const modified: BoundBatchFile[] = [];
     this.assertActive();

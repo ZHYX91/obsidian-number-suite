@@ -254,8 +254,7 @@ Single-note commands and sidebar actions share one immutable transform-plan path
 ## Persistence
 
 `data.json` stores schema-versioned settings only. Settings controls, the native Outline menu, and commands apply changes to the current settings draft through the same persistence path. The effect of each change determines which views refresh. Outline-only options refresh Outline, and the map reparenting option refreshes the map. A serialized save coordinator coalesces frequent
-updates and exposes pending, failure, and retry state. Loads, saves and the final unload retry reserve their order immediately in an App-level queue keyed by plugin identity. A new instance waits for accepted old-instance saves and the final retry; a closed session rejects new settings and unknown schemas remain read-only. Actual host storage scheduling still requires separate acceptance. The latest batch snapshot is stored separately
-in `recovery.json`; settings reset cannot delete it. Plugin startup constructs a lazy recovery session
+updates and exposes pending, failure, and retry state. Loads, saves and the final unload retry reserve their order immediately in an App-level queue keyed by plugin identity. A new instance waits for accepted old-instance saves and the final retry; a closed session rejects new settings and unknown schemas remain read-only. Actual host storage scheduling still requires separate acceptance. Batch snapshots are kept separately in `recovery.json` and `recovery.pending.json`. A write uses the inactive file and verifies its bytes. A confirmed applied snapshot permits removal of the previous copy. Settings reset preserves both recovery paths. Plugin startup constructs a lazy recovery session
 without reading recovery files. The first batch commit boundary or batch-undo request single-flights
 that load before any recovery state is read or replaced. Templates retired by custom-scheme edits or
 deletion enter cleanup history until explicitly cleared.
@@ -264,8 +263,7 @@ Markdown scanners share block protection and offset-preserving inline comment ra
 source content remains separate from the masked text used to detect references and block IDs.
 Per-file note-save coordinators retain failed committed drafts across pane lifetimes. A semantic
 three-way merge preserves independent edits and rejects divergent same-field changes unless the
-user explicitly chooses their draft. Structurally invalid pending recovery data falls back to the
-durable snapshot without deleting either candidate.
+user explicitly chooses their draft. Recovery loading selects the latest valid revision and also accepts legacy recovery files. An unreadable file blocks recovery until the adapter can read it.
 
 <!-- section: release-boundary -->
 ## Build and release boundary

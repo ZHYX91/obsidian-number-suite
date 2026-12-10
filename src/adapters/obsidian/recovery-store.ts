@@ -7,6 +7,14 @@ function serialize(snapshot: LastBatchSnapshot): string {
   return `${JSON.stringify(snapshot, null, 2)}\n`;
 }
 
+function serializeRecord(snapshot: LastBatchSnapshot, revision: number): string {
+  return `${JSON.stringify({ revision, snapshot })}\n`;
+}
+
+export function recoverySnapshotByteLimit(snapshot: LastBatchSnapshot): number {
+  return new TextEncoder().encode(serializeRecord(snapshot, Number.MAX_SAFE_INTEGER)).byteLength;
+}
+
 interface StoredRecovery {
   readonly path: string;
   readonly revision: number;
@@ -41,16 +49,24 @@ export class RecoveryStore {
     // remains intact. This avoids removing a valid record to rename over it.
     const revision = (current?.revision ?? 1) + 1;
     if (!Number.isSafeInteger(revision)) throw new InvalidBatchRecoveryError("Number Suite batch recovery revision exhausted.");
-    const source = `${JSON.stringify({ revision, snapshot }, null, 2)}\n`;
+    const source = serializeRecord(snapshot, revision);
     const adapter = this.app.vault.adapter;
     try {
       await adapter.write(inactive, source);
     } catch (error) {
       // The adapter can reject after publishing the bytes.
-      if (await adapter.exists(inactive) && await adapter.read(inactive) === source) return;
-      throw error;
+      if (!await adapter.exists(inactive) || await adapter.read(inactive) !== source) throw error;
     }
     if (await adapter.read(inactive) !== source) throw new Error("Could not verify the batch recovery snapshot.");
+    if (snapshot.status === "applied" && current != null) {
+      try {
+        await this.removeIfPresent(current.path);
+      } catch (error) {
+        // The latest applied record is already durable. A refused cleanup
+        // can leave the backup slot behind, but the next save reuses it.
+        console.error("Number Suite could not remove the previous recovery record", error);
+      }
+    }
   }
 
   async archive(snapshot: LastBatchSnapshot): Promise<string> {

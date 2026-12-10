@@ -42,7 +42,7 @@ To save the numbers in the file, open the note in editing mode and run **Open cu
 
 Per-note display choices are saved in Properties. When a note changes after you open a write preview, open a fresh preview before applying.
 
-Previews group changes and warnings by file, with counts beside each filename. Expand a file and use its load-more button to inspect all results. Disabling the plugin stops further batch changes. A note that was already saving may finish. If you edited it before Number Suite could undo that change, keep `recovery.json` in the plugin folder and check the note before trying Undo again.
+Previews group changes and warnings by file, with counts beside each filename. Expand a file and use its load-more button to inspect all results. Disabling the plugin stops further batch changes. A note that was already saving may finish. If you edited it before Number Suite could undo that change, keep the plugin’s recovery files (`recovery.json` and `recovery.pending.json`, if present) and check the note before trying Undo again.
 
 The global stored-number recognition setting controls which heading prefixes can be hidden.
 It offers three options: Number Suite markers only, numbers matching known schemes (the default),

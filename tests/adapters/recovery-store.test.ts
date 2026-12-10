@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { App, PluginManifest } from "obsidian";
 
-import { RecoveryStore } from "../../src/adapters/obsidian/recovery-store";
+import { RecoveryStore, recoverySnapshotByteLimit } from "../../src/adapters/obsidian/recovery-store";
 import type { LastBatchSnapshot } from "../../src/config/settings";
 
 function harness(initial: Readonly<Record<string, string>> = {}) {
@@ -72,6 +72,35 @@ describe("RecoveryStore", () => {
     await expect(store.load()).resolves.toEqual(pending);
     await store.save(null);
     expect(files.size).toBe(0);
+  });
+
+  it("retains only one bounded copy after applying a batch", async () => {
+    const test = harness();
+    const previous = { ...snapshot, files: [{ ...snapshot.files[0]!, before: "旧".repeat(300_000) }] };
+    const upcoming = { ...pending, files: [{ ...pending.files[0]!, before: "新".repeat(300_000) }] };
+    await test.store.save(previous);
+    await test.store.save(upcoming);
+    expect(test.files.size).toBe(2);
+
+    const applied = { ...upcoming, status: "applied" as const };
+    await test.store.save(applied);
+    expect(test.files.size).toBe(1);
+    const bytes = new TextEncoder().encode([...test.files.values()][0]).byteLength;
+    expect(bytes).toBeLessThanOrEqual(recoverySnapshotByteLimit(applied));
+    expect(bytes).toBeLessThan(1024 * 1024);
+    await expect(test.reload().load()).resolves.toEqual(applied);
+  });
+
+  it("keeps the confirmed applied snapshot when cleaning the old slot is refused", async () => {
+    const test = harness();
+    await test.store.save(pending);
+    vi.spyOn(test.adapter, "remove").mockRejectedValueOnce(new Error("Cleanup refused"));
+    const applied = { ...pending, status: "applied" as const };
+    await test.store.save(applied);
+    expect(test.files.size).toBe(2);
+    await expect(test.reload().load()).resolves.toEqual(applied);
+    await test.store.save(null);
+    expect(test.files.size).toBe(0);
   });
 
   it("recovers a valid pending snapshot left by an interrupted promotion", async () => {

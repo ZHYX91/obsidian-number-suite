@@ -26,7 +26,7 @@ Mở một ghi chú Markdown, rồi chạy lệnh **Mở điều khiển của g
 2. Mở Live Preview hoặc chế độ đọc. Số xuất hiện cạnh tiêu đề nhưng nội dung tệp không thay đổi.
 3. Để lưu số vào Markdown, hãy mở ghi chú ở chế độ chỉnh sửa. Trong thanh bên, chọn **Sửa nội dung**, sau đó chọn **Ghi số vào ghi chú hiện tại**. Kiểm tra bản xem trước rồi áp dụng.
 
-Tùy chọn riêng của ghi chú được lưu vào Properties; bản thân việc hiển thị không viết lại tiêu đề. Bản xem trước thu gọn theo tệp và hiện số thay đổi, cảnh báo. Mở từng tệp rồi tải thêm để xem hết kết quả. Tắt plugin sẽ dừng các lần ghi mới của xử lý hàng loạt hoặc hoàn tác; lần ghi đã gửi vẫn có thể hoàn tất. Nếu không thể khôi phục an toàn, hãy giữ `recovery.json` trong thư mục plugin và kiểm tra các ghi chú trước.
+Tùy chọn riêng của ghi chú được lưu vào Properties; bản thân việc hiển thị không viết lại tiêu đề. Bản xem trước thu gọn theo tệp và hiện số thay đổi, cảnh báo. Mở từng tệp rồi tải thêm để xem hết kết quả. Tắt plugin sẽ dừng các lần ghi mới của xử lý hàng loạt hoặc hoàn tác; lần ghi đã gửi vẫn có thể hoàn tất. Nếu không thể khôi phục an toàn, hãy giữ các tệp `recovery.json` và `recovery.pending.json` hiện có trong thư mục plugin và kiểm tra các ghi chú trước.
 
 Dùng lệnh **Mở sơ đồ tư duy tiêu đề** để xem cấu trúc ghi chú và bật **Điều chỉnh cấu trúc** để sắp xếp các phần. Để chuyển cả phần xuống dưới một tiêu đề khác, hãy bật **Hiển thị và giao diện → Cho phép đổi tiêu đề cha** (mặc định tắt). Thả phần đó vào giữa tiêu đề đích hoặc chọn vị trí bằng **Di chuyển mục**. Thao tác này sửa Markdown và có thể hoàn tác.
 

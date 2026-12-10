@@ -224,7 +224,7 @@ Source markers are disabled by default. Before enabling them for a release claim
 - [ ] Simulate a mid-batch error and confirm completed files roll back or remain recoverable from the pending snapshot.
 - [ ] Edit an already-written file while a later batch write fails; rollback must preserve that edit and retain recovery.
 - [ ] Excluded folders are not read into the preview and are not modified.
-- [ ] `data.json` contains settings only; recovery data is stored in `recovery.json`, and failed setting writes remain visibly retryable.
+- [ ] `data.json` contains settings only. Recovery data uses `recovery.json` and `recovery.pending.json`. Failed setting writes remain visibly retryable.
 
 ## Themes and platform
 
