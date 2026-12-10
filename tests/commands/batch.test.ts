@@ -950,6 +950,25 @@ describe("BatchController apply", () => {
     );
   });
 
+  it("keeps recovery if a successful rollback response does not match the file readback", async () => {
+    const test = harness({ "a.md": "before-a", "b.md": "before-b" });
+    test.setProcessHook((_path, call) => { if (call === 2) throw new Error("forward failure"); });
+    test.setProcessAfterHook((path, call) => { if (call === 3) test.contents.set(path, "after-a"); });
+    await applyPreviews(test.controller, [
+      previewDocument("before-a", "after-a", "a.md"),
+      previewDocument("before-b", "after-b", "b.md"),
+    ], createTranslator("en"));
+
+    expect(test.contents.get("a.md")).toBe("after-a");
+    expect(test.getStored()).toMatchObject({ status: "pending", files: [{ path: "a.md", before: "before-a" }] });
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain(
+      createTranslator("en")("notice.batchRollbackIncomplete", { restored: 0, failed: 0, uncertain: 1, files: "a.md" }),
+    );
+    await test.controller.undo(createTranslator("en"));
+    expect(test.contents.get("a.md")).toBe("before-a");
+    expect(test.getStored()).toBeNull();
+  });
+
   it("reports incomplete compensation of a failed Undo and retains its original snapshot", async () => {
     const recovery = await snapshot({ "a.md": "after-a", "b.md": "after-b" });
     const test = harness({ "a.md": "after-a", "b.md": "after-b" }, recovery);

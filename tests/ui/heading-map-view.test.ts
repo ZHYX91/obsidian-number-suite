@@ -946,6 +946,28 @@ describe("heading map interactions", () => {
     expect(next?.disabled).toBe(true);
   });
 
+  it.each([
+    { label: "offscreen to the right", rect: new DOMRect(388, 80, 100, 44), offsets: [-160, 0] },
+    { label: "offscreen above", rect: new DOMRect(208, 10, 100, 44), offsets: [0, 22] },
+    { label: "wider than the viewport", rect: new DOMRect(130, 80, 350, 44), offsets: [-137, 0] },
+    { label: "already visible", rect: new DOMRect(208, 80, 100, 44), offsets: [0, 0] },
+  ])("keeps the focused collapse control reachable when it is $label on a zoomed card", async ({ rect, offsets }) => {
+    const view = await openMap("# Root\n## Child");
+    document.body.append(view.contentEl);
+    onTestFinished(() => view.contentEl.remove());
+    const subject = view as unknown as Subject;
+    subject.offsetX = 0;
+    subject.offsetY = 0;
+    subject.scale = 2.5;
+    subject.viewport.getBoundingClientRect = () => new DOMRect(8, 32, 320, 128);
+    const control = view.contentEl.querySelector<HTMLButtonElement>(".is-document [data-map-action=children]")!;
+    control.getBoundingClientRect = () => rect;
+    control.focus();
+    expect(document.activeElement).toBe(control);
+    expect([subject.offsetX, subject.offsetY]).toEqual(offsets);
+    expect(subject.scale).toBe(2.5);
+  });
+
   it("retains the same card control across refreshes without stealing focus from the search field", async () => {
     const view = await openMap("# Root\n## A");
     document.body.append(view.contentEl);

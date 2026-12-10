@@ -118,7 +118,8 @@ try {
     * { box-sizing: border-box } body { font: 16px system-ui }
     button { height: 30px; white-space: nowrap; font: inherit }
     input { height: 34px; font: inherit }
-  </style><section class="number-suite-heading-map-view"><main class="number-suite-heading-map-toolbar">
+  </style><section class="number-suite-heading-map-view">
+  <div class="number-suite-heading-map-controls"><main class="number-suite-heading-map-toolbar">
     <div class="number-suite-heading-map-toolbar-primary">
       <button class="number-suite-heading-map-file">A long document name in a narrow pane</button>
       <div class="number-suite-heading-map-scope">
@@ -145,7 +146,8 @@ try {
         </div>
       </details>
     </div>
-  </main><div class="number-suite-heading-map-viewport"></div></section>`;
+  </main><div class="number-suite-heading-map-move-status" role="status">Open the note in a source editor to move sections.</div></div>
+  <div class="number-suite-heading-map-viewport"></div></section>`;
   for (const hasTouch of [false, true]) {
     const graphPage = await browser.newPage({ viewport: { width: 1024, height: 800 }, hasTouch });
     try {
@@ -201,11 +203,14 @@ try {
           const control = document.activeElement.getBoundingClientRect();
           const toolbarBounds = element.querySelector("main").getBoundingClientRect();
           const viewport = element.querySelector(".number-suite-heading-map-viewport").getBoundingClientRect();
+          const moveStatus = element.querySelector(".number-suite-heading-map-move-status").getBoundingClientRect();
           const isReachable = control.top >= toolbarBounds.top - 1 && control.bottom <= toolbarBounds.bottom + 1
             && document.activeElement.contains(document.elementFromPoint(control.x + control.width / 2, control.y + control.height / 2));
-          return { canvasHeight: viewport.height, isReachable, targetHeight: control.height, scrollTop: element.scrollTop };
+          const showsMoveStatus = moveStatus.height > 0 && moveStatus.top >= toolbarBounds.bottom - 1
+            && moveStatus.bottom <= viewport.top + 1;
+          return { canvasHeight: viewport.height, isReachable, showsMoveStatus, targetHeight: control.height, scrollTop: element.scrollTop };
         });
-        assert.ok(expanded.canvasHeight >= 100 && expanded.isReachable && expanded.scrollTop === 0,
+        assert.ok(expanded.canvasHeight >= 100 && expanded.isReachable && expanded.showsMoveStatus && expanded.scrollTop === 0,
           `Short graph must reserve canvas space and scroll within the toolbar in ${direction}: ${JSON.stringify(expanded)}`);
         if (hasTouch) assert.ok(expanded.targetHeight >= 44, "Expanded graph options keep touch targets at 44px");
         await options.press("Enter");

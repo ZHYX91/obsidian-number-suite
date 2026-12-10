@@ -403,11 +403,15 @@ export class BatchExecution {
         replacementAccepted = true;
         return replacement;
       });
+      if (!bindingIsCompatible()) throw new BatchChangedError();
+      if (mode === "rollback") {
+        const restored = await this.app.vault.read(item.file);
+        if (restored !== replacement || !bindingIsCompatible()) throw new BatchChangedError();
+      }
     } catch (error) {
       if (replacementAccepted) throw new BatchWriteUncertainError(error);
       throw error;
     }
-    if (!bindingIsCompatible()) throw new BatchWriteUncertainError(new BatchChangedError());
   }
 
   private async rollbackBoundExactly(

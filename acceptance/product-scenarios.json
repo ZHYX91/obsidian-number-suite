@@ -537,11 +537,11 @@
         "android-emulator": []
       },
       "steps": [
-        "Open Heading map.md. Verify the file root and its three top-level children, two structural heading depths at 100%, and plus/minus handles. Compare effective heading numbers (or Hn), skipped levels and direct-child counts with the source; captions must not be counted.",
+        "Open Heading map.md. Verify the file root and its three top-level children, two structural heading depths at 100%, and expand/collapse handles. Compare effective heading numbers (or Hn), skipped levels and direct-child counts with the source. Count only structural headings.",
         "Collapse and expand the file root and Research. Select Research, switch to its subtree, then return through the file-name breadcrumb."
       ],
       "expected": [
-        "The root represents the file with an icon rather than an invented heading number. Counts include only direct structural children; captions are excluded and leaves show a disabled zero handle. The initial view keeps text readable on narrow screens.",
+        "The root represents the file with an icon. Counts include only direct structural children. Expand/collapse handles appear on branches with children. The initial view keeps text readable on narrow screens.",
         "Collapse/expand keeps the clicked parent at the same screen position. Subtree and document navigation preserve their stated scope and do not change Markdown bytes."
       ]
     },
@@ -578,7 +578,7 @@
         "Open Heading map.md and leave its map tab hidden. Open Heading map empty.md in the editor, then reveal the map. Navigate from the file root body to the source file top."
       ],
       "expected": [
-        "The empty document root is fully visible, with its file icon and disabled zero handle. Navigation reaches the correct source file top; no stale headings remain and Markdown bytes are unchanged."
+        "The empty document root shows the file icon and supports navigation to the correct source file top. The graph contains only the root card, and Markdown bytes are unchanged."
       ]
     },
     {

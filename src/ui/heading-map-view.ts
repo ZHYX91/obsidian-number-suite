@@ -356,7 +356,8 @@ export class NumberSuiteHeadingMapView extends ItemView {
   }
 
   private buildToolbar(): void {
-    const toolbar = this.contentEl.createDiv({ cls: "number-suite-heading-map-toolbar" });
+    const controls = this.contentEl.createDiv({ cls: "number-suite-heading-map-controls" });
+    const toolbar = controls.createDiv({ cls: "number-suite-heading-map-toolbar" });
     const primary = toolbar.createDiv({ cls: "number-suite-heading-map-toolbar-primary" });
     const fileButton = primary.createEl("button", { cls: "number-suite-heading-map-file" });
     fileButton.type = "button";
@@ -427,7 +428,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     }
     this.reparentButton = secondary.createEl("button", { attr: { type: "button", "aria-haspopup": "dialog" } });
     this.reparentButton.addEventListener("click", () => this.openReparentPicker());
-    this.moveStatusEl = toolbar.createDiv({ cls: "number-suite-heading-map-move-status", attr: { role: "status", "aria-live": "polite" } });
+    this.moveStatusEl = controls.createDiv({ cls: "number-suite-heading-map-move-status", attr: { role: "status", "aria-live": "polite" } });
     this.setMoveStatus();
     const scope = primary.createDiv({ cls: "number-suite-heading-map-scope" });
     this.documentButton = scope.createEl("button", { attr: { "data-map-scope": "document" } });
@@ -944,7 +945,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
         number.setAttribute("aria-label", number.title);
       }
       number.addEventListener("click", () => this.setSelection(node.id));
-      number.addEventListener("focus", () => this.revealNode(node.id));
+      number.addEventListener("focus", () => this.revealControl(number));
       if (node.storedNumber != null) {
         const { label, kind } = node.storedNumber;
         const saved = card.createSpan({
@@ -961,7 +962,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
       body.setText(node.title || this.actions.getTranslate()("headingMap.untitled"));
       body.title = node.title || this.actions.getTranslate()("headingMap.untitled");
       body.addEventListener("click", () => this.setSelection(node.id));
-      body.addEventListener("focus", () => this.revealNode(node.id));
+      body.addEventListener("focus", () => this.revealControl(body));
       body.addEventListener("dblclick", () => void this.navigate(node));
       body.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" || event.repeat) return;
@@ -981,7 +982,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
           });
           setIcon(button, direction === "up" ? "chevron-up" : "chevron-down");
           button.disabled = siblingLine == null || this.lastSource == null || this.moving;
-          button.addEventListener("focus", () => this.revealNode(node.id));
+          button.addEventListener("focus", () => this.revealControl(button));
           button.addEventListener("click", (event) => {
             event.stopPropagation();
             this.moveAmongSiblings(node, direction);
@@ -997,7 +998,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
         attr: { "data-node-control": node.id, "data-map-action": "children" },
       });
       handle.type = "button";
-      handle.addEventListener("focus", () => this.revealNode(node.id));
+      handle.addEventListener("focus", () => this.revealControl(handle));
       handle.disabled = childCount === 0;
       if (childCount > 0) {
         const collapsed = effectiveCollapsed.has(node.id);
@@ -1288,15 +1289,23 @@ export class NumberSuiteHeadingMapView extends ItemView {
     this.applyScale();
   }
 
-  private revealNode(id: string): void {
+  private revealControl(control: HTMLElement): void {
     const viewport = this.viewport;
-    const layout = this.lastLayout;
-    const item = layout?.nodes.find(({ node }) => node.id === id);
-    if (viewport == null || layout == null || item == null) return;
-    const left = item.x * this.scale + this.offsetX;
-    const top = item.y * this.scale + this.offsetY;
-    if (left < 0 || top < 0 || left + HEADING_MAP_CARD_WIDTH * this.scale > viewport.clientWidth
-      || top + layout.cardHeight * this.scale > viewport.clientHeight) this.centerNode(id);
+    if (viewport == null) return;
+    const visible = viewport.getBoundingClientRect();
+    if (visible.width === 0 || visible.height === 0) return;
+    const bounds = control.getBoundingClientRect();
+    const reveal = (start: number, end: number, visibleStart: number, visibleEnd: number): number => {
+      if (end - start > visibleEnd - visibleStart) return (visibleStart + visibleEnd - start - end) / 2;
+      if (start < visibleStart) return visibleStart - start;
+      return Math.min(0, visibleEnd - end);
+    };
+    const x = reveal(bounds.left, bounds.right, visible.left, visible.right);
+    const y = reveal(bounds.top, bounds.bottom, visible.top, visible.bottom);
+    if (x === 0 && y === 0) return;
+    this.offsetX += x;
+    this.offsetY += y;
+    this.applyScale();
   }
 
   private async navigate(node: HeadingMapTreeNode): Promise<void> {

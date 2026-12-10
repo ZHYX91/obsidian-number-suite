@@ -1388,16 +1388,24 @@
   opacity: 0.7;
 }
 
-.number-suite-heading-map-toolbar {
-  container: number-suite-map-toolbar / inline-size;
+.number-suite-heading-map-controls {
   background: var(--background-primary);
   border-block-end: 1px solid var(--background-modifier-border);
+  display: flex;
   flex: 0 0 auto;
-  max-block-size: 60%;
+  flex-direction: column;
+  max-block-size: 55%;
+  position: relative;
+  z-index: 10;
+}
+
+.number-suite-heading-map-toolbar {
+  container: number-suite-map-toolbar / inline-size;
+  flex: 0 1 auto;
+  min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   position: relative;
-  z-index: 10;
 }
 
 .number-suite-heading-map-toolbar-primary,
@@ -1895,8 +1903,12 @@
 .number-suite-heading-map-card.is-drop-invalid { outline: 2px dashed var(--text-error); outline-offset: 3px; }
 .number-suite-heading-map-move-status {
   color: var(--text-accent);
+  flex: none;
   font-size: var(--font-ui-small);
+  max-block-size: 3.5em;
   overflow-wrap: anywhere;
+  overflow-y: auto;
+  padding-inline: 8px;
 }
 .number-suite-heading-map-move-status.is-error { color: var(--text-error); }
 .number-suite-heading-map-rearrange { font-weight: var(--font-medium); }

@@ -69,9 +69,10 @@ Run `npm run test:reading-layout` to check caption alignment in both directions 
 
 ## Heading mind map
 
-- [ ] The file root shows its basename, file icon and direct top-level heading count. Test an
-  initial H2, skipped levels, same-name H1 and `Heading map empty.md`; empty notes retain a disabled
-  zero handle. Root navigation goes to the file top without modifying Markdown.
+- [ ] The file root shows its basename and file icon. A root with top-level headings also shows
+  their count and an expand/collapse handle. Test an initial H2, skipped levels, same-name H1
+  and `Heading map empty.md`. The empty graph has one root card that navigates to the source file
+  top and preserves the Markdown.
 - [ ] Initial overview shows two structural heading depths at 100%, with deeper branches collapsed.
   Root collapse, search reveal and clearing, subtree scope and the file breadcrumb preserve state.
   Exercise the 1/2/3/all depth presets. Fit can zoom out; clicking the percentage restores 100%.
