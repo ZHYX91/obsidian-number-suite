@@ -930,13 +930,13 @@
         "android-emulator": []
       },
       "steps": [
-        "Open Release editor write.md in the isolated Vault. Open the heading mind map, search for `Release`, and tap to advance between the two matching headings. Observe that the highlighted heading and match position change. Clear the search.",
+        "Open Release editor write.md in the isolated Vault. Open the heading mind map, search for `Release`, and verify three matches. Tap Next match to visit the document root, Release Alpha and Release Beta in that order. Observe the highlighted card and position change. Clear the search.",
         "Enable Allow changing a heading's parent under Display & appearance. Disable and re-enable only Number Suite in Community plugins, then reopen Number Suite settings and verify that the preference remained enabled.",
         "Reopen the heading mind map for Release editor write.md. Enable Adjust structure, select Release Alpha by touch, and use Move section. Search for Release Beta, choose Move under Release Beta, and review the heading-level change preview before applying. Return to the editing pane and inspect the moved section and body, including the fenced code. Use Obsidian's editor Undo once.",
         "Restore the starting preference. Retain Release editor write.md for exact byte comparison after normal close."
       ],
       "expected": [
-        "Touch search cycles through both matching headings with visible position feedback. The setting survives disabling and re-enabling Number Suite.",
+        "Touch search cycles from the document root through both matching headings with visible position feedback. The setting survives disabling and re-enabling Number Suite.",
         "The touch-accessible move picker searches and previews the destination. A single confirmed move changes the heading level and keeps the section body and code together. One editor Undo restores the fixture byte for byte."
       ]
     },

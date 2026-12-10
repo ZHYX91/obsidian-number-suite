@@ -1459,6 +1459,7 @@
 }
 
 .number-suite-heading-map-search-status:empty,
+.number-suite-heading-map-search-detail,
 .number-suite-heading-reparent-detail[role="status"]:empty {
   position: absolute;
   inline-size: 1px;
@@ -1626,6 +1627,9 @@
 }
 .number-suite-heading-map-card.is-document .number-suite-heading-map-body {
   font-weight: var(--font-semibold);
+}
+.number-suite-heading-map-card.is-match {
+  border-style: dashed;
 }
 .number-suite-heading-map-card.is-match:not(.is-selected) {
   border-color: var(--text-accent);

@@ -183,8 +183,11 @@ try {
   });
   assert.ok(placementFits, "An unbroken destination heading must wrap inside the move dialog");
   await page.setContent(`<span class="number-suite-heading-map-search-status" role="status"></span>
-    <div class="number-suite-heading-reparent-detail" role="status"></div>`);
+    <div class="number-suite-heading-reparent-detail" role="status"></div>
+    <div class="number-suite-heading-map-card is-match"></div>`);
   await page.addStyleTag({ path: "styles.css" });
+  assert.equal(await page.locator(".number-suite-heading-map-card").evaluate((card) => getComputedStyle(card).borderTopStyle),
+    "dashed", "A heading-map search match must differ in shape as well as color");
   const accessibility = await page.context().newCDPSession(page);
   try {
     const { nodes } = await accessibility.send("Accessibility.getFullAXTree");

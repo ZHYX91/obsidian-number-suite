@@ -389,7 +389,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     });
     this.searchInput = search;
     this.searchStatusEl = searchGroup.createSpan({
-      cls: "number-suite-heading-map-search-status", attr: { role: "status" },
+      cls: "number-suite-heading-map-search-status", attr: { role: "status", "aria-atomic": "true" },
     });
     const navigation = searchGroup.createDiv({ cls: "number-suite-heading-map-search-navigation" });
     this.searchNavigation = navigation;
@@ -514,6 +514,10 @@ export class NumberSuiteHeadingMapView extends ItemView {
       const canMove = selected != null && this.lastSource != null && !this.moving;
       this.moveUpButton.disabled = !canMove || selected.siblingLines.up == null;
       this.moveDownButton.disabled = !canMove || selected.siblingLines.down == null;
+      const target = selected == null ? "" : `. ${this.selectionLabel(selected)}`;
+      for (const button of [this.moveUpButton, this.moveDownButton]) {
+        button.setAttribute("aria-label", button.title + target);
+      }
       if (focused === this.moveUpButton && this.moveUpButton.disabled) {
         (this.moveDownButton.disabled ? this.rearrangeButton : this.moveDownButton)?.focus();
       } else if (focused === this.moveDownButton && this.moveDownButton.disabled) {
@@ -546,7 +550,12 @@ export class NumberSuiteHeadingMapView extends ItemView {
       const result = !searching ? "" : !hasMatches ? t("headingMap.searchEmpty")
         : this.searchIndex < 0 ? t("headingMap.searchMatches", { total })
           : t("headingMap.searchResult", { current: this.searchIndex + 1, total });
-      if (this.searchStatusEl.textContent !== result) this.searchStatusEl.setText(result);
+      const match = this.searchIndex < 0 ? null : this.lastLayout?.nodes.find(({ node }) => node.id === this.selectedId)?.node;
+      const detail = match == null ? "" : `. ${this.selectionLabel(match)}`;
+      if (this.searchStatusEl.textContent !== result + detail) {
+        this.searchStatusEl.setText(result);
+        if (detail) this.searchStatusEl.createSpan({ cls: "number-suite-heading-map-search-detail", text: detail });
+      }
     }
     if (this.directionButton != null) {
       const vertical = this.layoutDirection === "top-to-bottom";
@@ -863,7 +872,8 @@ export class NumberSuiteHeadingMapView extends ItemView {
       card.style.top = `${item.y}px`;
       card.style.width = `${HEADING_MAP_CARD_WIDTH}px`;
       card.style.height = `${layout.cardHeight}px`;
-      card.classList.toggle("is-selected", node.id === this.selectedId);
+      const selected = node.id === this.selectedId;
+      card.classList.toggle("is-selected", selected);
       card.classList.toggle("is-match", matches.has(node.id));
       const documentRoot = node.id === HEADING_MAP_DOCUMENT_ID;
       card.classList.toggle("is-document", documentRoot);
@@ -947,6 +957,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
       const body = card.createEl("button", { cls: "number-suite-heading-map-body" });
       body.type = "button";
       body.dataset.mapAction = "body";
+      body.setAttribute("aria-current", String(selected));
       body.setText(node.title || this.actions.getTranslate()("headingMap.untitled"));
       body.title = node.title || this.actions.getTranslate()("headingMap.untitled");
       body.addEventListener("click", () => this.setSelection(node.id));
@@ -1026,6 +1037,11 @@ export class NumberSuiteHeadingMapView extends ItemView {
   private selectedHeading(): HeadingMapNode | null {
     if (this.selectedId == null || this.selectedId === HEADING_MAP_DOCUMENT_ID) return null;
     return findHeadingMapNode(this.roots, this.selectedId) ?? null;
+  }
+
+  private selectionLabel(node: HeadingMapTreeNode): string {
+    const title = node.title || this.actions.getTranslate()("headingMap.untitled");
+    return node.numberLabel == null ? title : `${node.numberLabel} ${title}`;
   }
 
   private moveAmongSiblings(node: HeadingMapNode, direction: SiblingDirection): void {
@@ -1246,11 +1262,15 @@ export class NumberSuiteHeadingMapView extends ItemView {
   }
 
   private setSelection(id: string): void {
+    const previousId = this.selectedId;
     this.selectedId = id;
     this.searchIndex = this.searchMatches.indexOf(id);
-    const cards = this.sceneHost?.querySelectorAll<HTMLElement>("[data-node-id]") ?? [];
-    for (const card of cards) {
-      card.classList.toggle("is-selected", card.dataset.nodeId === id);
+    for (const nodeId of new Set([previousId, id])) {
+      if (nodeId == null) continue;
+      const card = this.sceneHost?.querySelector(`[data-node-id="${CSS.escape(nodeId)}"]`);
+      const selected = nodeId === id;
+      card?.classList.toggle("is-selected", selected);
+      card?.querySelector(".number-suite-heading-map-body")?.setAttribute("aria-current", String(selected));
     }
     this.updateToolbarState();
   }

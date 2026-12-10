@@ -1214,6 +1214,23 @@ describe("HeadingReadingProcessor", () => {
     processor.dispose();
   });
 
+  it("leaves native Wiki labels intact when an inline embed makes source pairing unverified", async () => {
+    const source = "# Heading\n\n\\![[#Heading|chapter]] ![[#Heading]]";
+    const { processor, context, container } = harness(source, settings({
+      showVirtualNumbers: true, enhanceNativeWikiHeadingLinks: true, selectedSchemeId: "hierarchical",
+    }));
+    container.innerHTML = '<h1>Heading</h1><p>!<a class="internal-link" data-href="#Heading">chapter</a> '
+      + '<span class="internal-embed markdown-embed" src="#Heading"></span></p>';
+    const link = container.querySelector<HTMLAnchorElement>("a.internal-link")!;
+
+    await processor.process(container, context);
+
+    expect(link.textContent).toBe("chapter");
+    expect(link.dataset.href).toBe("#Heading");
+    expect(link.parentElement?.querySelector(".internal-embed")?.getAttribute("src")).toBe("#Heading");
+    processor.dispose();
+  });
+
   it("keeps an unaliased Wiki label's stored prefix reversible while preserving native links", async () => {
     const source = "# 1 Stored\n\n[[#1 Stored]] [[#1 Stored|alias]]";
     const { processor, context, container } = harness(source, settings({
