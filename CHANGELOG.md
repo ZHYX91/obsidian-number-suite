@@ -2,6 +2,15 @@
 
 All notable changes to Number Suite are documented here.
 
+## 0.11.0 - 2026-12-10
+
+- Navigate heading-map search results with Previous and Next, and tap the zoom percentage to bring the selection back to 100% at the center of the map.
+- Use the toolbar to move the selected section up or down. Search for a destination in Move section, see why a position is unavailable, and preview the new heading level before applying.
+- Keep heading-map controls usable in narrow panes. Share heading analysis across views and refresh only the views affected by a settings change.
+- Use a dedicated execution path for batch writes, Undo, and recovery. A conflicting edit is preserved so you can resolve it and retry Undo.
+
+[Compare 0.10.3 and 0.11.0](https://github.com/ZHYX91/obsidian-number-suite/compare/0.10.3...0.11.0)
+
 ## 0.10.3 - 2026-12-07
 
 - Confirm the editor's actual content before reporting numbering, caption insertion, block-reference creation or section moves as successful. Refused or changed host transactions keep their actual content and do not copy references to missing blocks.

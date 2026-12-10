@@ -899,6 +899,46 @@
         "A fixture-refused editor transaction leaves the original editor content and keeps the failure preview available. Accepted numbering, Code caption, stable reference and heading moves apply only the confirmed changes and are independently undoable.",
         "Settings still render as seven plugin tabs with a working persisted caption scope. The closed native Vault retains the protected fixture bytes."
       ]
+    },
+    {
+      "id": "release-batch-write-undo-and-conflict",
+      "title": "Batch writes and conflict-safe Undo preserve both notes",
+      "surfaces": [
+        "desktop"
+      ],
+      "requiredCapabilities": {
+        "desktop": []
+      },
+      "steps": [
+        "Open the two Batch safety fixture notes and record their initial complete Markdown. Use Source mode. In Number Suite settings select the Hierarchical scheme that starts at H1 and turn off source markers for this run.",
+        "Use the product's batch command. Select only Batch safety and Write missing numbers. Review the names of both notes in the preview, confirm, and observe that each H1 receives a stored number with its original body intact.",
+        "Append the separate text ` External edit` to the last body line of Second.md and let Obsidian save it. Invoke Undo the most recent batch. Observe the conflict notice. Verify that both heading numbers remain and that the intervening text is still present.",
+        "Undo only the deliberate text edit using the native editor, then wait for saving. Invoke Undo the most recent batch again. Verify both note sources match their starting contents. Retain Batch safety/Original.md and Batch safety/Second.md for independent byte comparison after normal close."
+      ],
+      "expected": [
+        "The confirmed batch writes both selected notes through the host and preserves their body text.",
+        "A conflicting note prevents the batch Undo from altering either note. After restoring just the deliberate edit, retrying batch Undo succeeds using the retained recovery and restores both original files byte for byte."
+      ]
+    },
+    {
+      "id": "release-heading-map-touch-and-settings",
+      "title": "Touch search, section placement and persisted map editing preference",
+      "surfaces": [
+        "android-emulator"
+      ],
+      "requiredCapabilities": {
+        "android-emulator": []
+      },
+      "steps": [
+        "Open Release editor write.md in the isolated Vault. Open the heading mind map, search for `Release`, and tap to advance between the two matching headings. Observe that the highlighted heading and match position change. Clear the search.",
+        "Enable Allow changing a heading's parent under Display & appearance. Disable and re-enable only Number Suite in Community plugins, then reopen Number Suite settings and verify that the preference remained enabled.",
+        "Reopen the heading mind map for Release editor write.md. Enable Adjust structure, select Release Alpha by touch, and use Move section. Search for Release Beta, choose Move under Release Beta, and review the heading-level change preview before applying. Return to the editing pane and inspect the moved section and body, including the fenced code. Use Obsidian's editor Undo once.",
+        "Restore the starting preference. Retain Release editor write.md for exact byte comparison after normal close."
+      ],
+      "expected": [
+        "Touch search cycles through both matching headings with visible position feedback. The setting survives disabling and re-enabling Number Suite.",
+        "The touch-accessible move picker searches and previews the destination. A single confirmed move changes the heading level and keeps the section body and code together. One editor Undo restores the fixture byte for byte."
+      ]
     }
   ]
 }
