@@ -932,7 +932,7 @@
       "steps": [
         "Open Release editor write.md in the isolated Vault. Open the heading mind map, search for `Release`, and verify three matches. Tap Next match to visit the document root, Release Alpha and Release Beta in that order. Observe the highlighted card and position change. Clear the search.",
         "Enable Allow changing a heading's parent under Display & appearance. Disable and re-enable only Number Suite in Community plugins, then reopen Number Suite settings and verify that the preference remained enabled.",
-        "Reopen the heading mind map for Release editor write.md. Enable Adjust structure, select Release Alpha by touch, and use Move section. Search for Release Beta, choose Move under Release Beta, and review the heading-level change preview before applying. Return to the editing pane and inspect the moved section and body, including the fenced code. Use Obsidian's editor Undo once.",
+        "Ensure Release editor write.md is in Editing mode and reopen its heading mind map. Enable Adjust structure, select Release Alpha by touch, and use Move section. Search for Release Beta and review the heading-level change beside Move under Release Beta. Tap that button to apply. Return to the editing pane and inspect the moved section and body, including the fenced code. Use Obsidian's editor Undo once.",
         "Restore the starting preference. Retain Release editor write.md for exact byte comparison after normal close."
       ],
       "expected": [

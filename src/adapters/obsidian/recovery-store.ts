@@ -7,6 +7,12 @@ function serialize(snapshot: LastBatchSnapshot): string {
   return `${JSON.stringify(snapshot, null, 2)}\n`;
 }
 
+interface StoredRecovery {
+  readonly path: string;
+  readonly revision: number;
+  readonly snapshot: LastBatchSnapshot;
+}
+
 export class RecoveryStore {
   private readonly directory: string;
   private readonly path: string;
@@ -20,32 +26,31 @@ export class RecoveryStore {
   }
 
   async load(): Promise<LastBatchSnapshot | null> {
-    let found = false;
-    for (const path of [this.temporaryPath, this.path]) {
-      if (!await this.app.vault.adapter.exists(path)) continue;
-      // An unreadable pending file may contain newer recovery. Do not fall back or
-      // let the session cache absence until storage can actually be read.
-      found = true;
-      const snapshot = await this.readCandidate(path);
-      if (snapshot != null) return snapshot;
-    }
-    if (found) throw new InvalidBatchRecoveryError("Number Suite could not read a valid batch recovery snapshot.");
-    return null;
+    return (await this.latest())?.snapshot ?? null;
   }
 
   async save(snapshot: LastBatchSnapshot | null): Promise<void> {
-    if (await this.app.vault.adapter.exists(this.temporaryPath) && await this.readCandidate(this.temporaryPath) != null) {
-      // A prior promotion may have stopped with the latest valid record only
-      // in the temporary file. Keep those bytes before reusing that path.
-      await this.promoteTemporary();
-    }
+    const current = await this.latest();
+    const inactive = current?.path === this.path ? this.temporaryPath : this.path;
     if (snapshot == null) {
-      await this.removeIfPresent(this.temporaryPath);
-      await this.removeIfPresent(this.path);
+      await this.removeIfPresent(inactive);
+      if (current != null) await this.removeIfPresent(current.path);
       return;
     }
-    await this.app.vault.adapter.write(this.temporaryPath, serialize(snapshot));
-    await this.promoteTemporary();
+    // Write and confirm the inactive slot while the latest valid recovery
+    // remains intact. This avoids removing a valid record to rename over it.
+    const revision = (current?.revision ?? 1) + 1;
+    if (!Number.isSafeInteger(revision)) throw new InvalidBatchRecoveryError("Number Suite batch recovery revision exhausted.");
+    const source = `${JSON.stringify({ revision, snapshot }, null, 2)}\n`;
+    const adapter = this.app.vault.adapter;
+    try {
+      await adapter.write(inactive, source);
+    } catch (error) {
+      // The adapter can reject after publishing the bytes.
+      if (await adapter.exists(inactive) && await adapter.read(inactive) === source) return;
+      throw error;
+    }
+    if (await adapter.read(inactive) !== source) throw new Error("Could not verify the batch recovery snapshot.");
   }
 
   async archive(snapshot: LastBatchSnapshot): Promise<string> {
@@ -56,24 +61,48 @@ export class RecoveryStore {
     return path;
   }
 
-  private async readCandidate(path: string): Promise<LastBatchSnapshot | null> {
-    const source = await this.app.vault.adapter.read(path);
-    try {
-      const snapshot = sanitizeLastBatch(JSON.parse(source));
-      if (snapshot == null) console.error(`Number Suite: ignored invalid recovery snapshot ${path}`);
-      return snapshot;
-    } catch {
-      console.error(`Number Suite: ignored invalid recovery JSON ${path}`);
-      return null;
+  private async latest(): Promise<StoredRecovery | null> {
+    let latest: StoredRecovery | null = null;
+    let found = false;
+    // Legacy pending files took precedence after an interrupted promotion.
+    for (const [path, legacyRevision] of [[this.path, 0], [this.temporaryPath, 1]] as const) {
+      if (!await this.app.vault.adapter.exists(path)) continue;
+      found = true;
+      // A read error might hide the latest record. Only invalid bytes fall back.
+      const record = await this.readCandidate(path, legacyRevision);
+      if (record == null) continue;
+      if (latest?.revision === record.revision) {
+        throw new InvalidBatchRecoveryError("Number Suite found two batch recovery snapshots with the same revision.");
+      }
+      if (latest == null || record.revision > latest.revision) latest = record;
     }
+    if (latest == null && found) throw new InvalidBatchRecoveryError("Number Suite could not read a valid batch recovery snapshot.");
+    return latest;
   }
 
-  private async promoteTemporary(): Promise<void> {
-    await this.removeIfPresent(this.path);
-    await this.app.vault.adapter.rename(this.temporaryPath, this.path);
+  private async readCandidate(path: string, legacyRevision: number): Promise<StoredRecovery | null> {
+    const source = await this.app.vault.adapter.read(path);
+    try {
+      const record = JSON.parse(source) as { revision?: unknown; snapshot?: unknown } | null;
+      const revision = record?.revision;
+      if (revision === undefined) {
+        const snapshot = sanitizeLastBatch(record);
+        if (snapshot != null) return { path, revision: legacyRevision, snapshot };
+      } else if (typeof revision === "number" && Number.isSafeInteger(revision) && revision >= 2) {
+        const snapshot = sanitizeLastBatch(record?.snapshot);
+        if (snapshot != null) return { path, revision, snapshot };
+      }
+    } catch {
+      // An interrupted write can leave only a prefix in the inactive slot.
+    }
+    console.error(`Number Suite: ignored invalid recovery snapshot ${path}`);
+    return null;
   }
 
   private async removeIfPresent(path: string): Promise<void> {
-    if (await this.app.vault.adapter.exists(path)) await this.app.vault.adapter.remove(path);
+    const adapter = this.app.vault.adapter;
+    if (!await adapter.exists(path)) return;
+    await adapter.remove(path);
+    if (await adapter.exists(path)) throw new Error("Could not clear the batch recovery snapshot.");
   }
 }

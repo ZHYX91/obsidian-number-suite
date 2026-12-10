@@ -27,7 +27,8 @@ async function applyToOriginalFile() {
   const files = new Map([["a.md", original]]);
   const notes = new Map([["a.md", "# A"]]);
   const storage = new Map<string, string>();
-  let failRemovals = 0;
+  let failClear = false;
+  let failResave = false;
   const writes: TFile[] = [];
   const app = {
     vault: {
@@ -44,10 +45,17 @@ async function applyToOriginalFile() {
       adapter: {
         exists: async (path: string) => storage.has(path),
         read: async (path: string) => storage.get(path),
-        write: async (path: string, text: string) => { storage.set(path, text); },
+        write: async (path: string, text: string) => {
+          if (failResave) {
+            failResave = false;
+            throw new Error("Transient recovery write failure");
+          }
+          storage.set(path, text);
+        },
         remove: async (path: string) => {
-          if (path.endsWith("/recovery.json") && failRemovals > 0) {
-            failRemovals -= 1;
+          if (path.endsWith("/recovery.json") && failClear) {
+            failClear = false;
+            failResave = true;
             throw new Error("Transient recovery removal failure");
           }
           storage.delete(path);
@@ -78,13 +86,14 @@ async function applyToOriginalFile() {
   expect(session.get()?.status).toBe("applied");
   return {
     after, controller, notes, session, writes,
-    failTwoRecoveryWrites: () => { failRemovals = 2; },
+    failSettlement: () => { failClear = true; },
     replaceAtSamePath: () => {
       original.path = "archived.md";
       files.set("archived.md", original);
       notes.set("archived.md", after);
       const replacement = new File("a.md");
       files.set("a.md", replacement);
+      notes.set("a.md", after);
       return replacement;
     },
   };
@@ -94,10 +103,10 @@ describe("same-session batch identity with durable recovery", () => {
   it.each(["cached", "reloaded"] as const)("rejects an identical-text replacement with a %s snapshot", async (state) => {
     const test = await applyToOriginalFile();
     if (state === "reloaded") {
-      test.failTwoRecoveryWrites();
+      test.failSettlement();
       await test.controller.undo((key) => key);
       expect(test.session.status()).toBe("unloaded");
-      expect(test.writes).toHaveLength(1);
+      expect(test.writes).toHaveLength(2);
     }
     const replacement = test.replaceAtSamePath();
     await test.controller.undo((key) => key);

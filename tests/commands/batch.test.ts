@@ -1026,17 +1026,20 @@ describe("BatchController apply", () => {
   });
 
   it("retains Undo when the numbered bytes return while clearing recovery", async () => {
-    const recovery = await snapshot({ "a.md": "after-a" });
-    const test = harness({ "a.md": "after-a" }, recovery);
-    test.setPersistenceHook((next) => { if (next === null) test.contents.set("a.md", "after-a"); });
-    await test.controller.undo((key) => key);
+    const recovery = await snapshot({ "a.md": "after-a", "b.md": "after-b" });
+    const test = harness({ "a.md": "after-a", "b.md": "after-b" }, recovery);
+    test.setPersistenceHook((next) => { if (next === null) test.contents.set("b.md", "after-b"); });
+    await test.controller.undo(createTranslator("en"));
 
-    expect(test.contents.get("a.md")).toBe("after-a");
+    expect([...test.contents]).toEqual([["a.md", "before:a.md"], ["b.md", "after-b"]]);
     expect(test.getStored()).toEqual({ ...recovery, status: "pending" });
-    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.undoConflict");
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain(
+      createTranslator("en")("notice.batchRollbackIncomplete", { restored: 1, failed: 0, uncertain: 1, files: "b.md" }),
+    );
     test.setPersistenceHook(null);
     await test.controller.undo((key) => key);
     expect(test.contents.get("a.md")).toBe("before:a.md");
+    expect(test.contents.get("b.md")).toBe("before:b.md");
     expect(test.getStored()).toBeNull();
   });
 
@@ -1049,12 +1052,14 @@ describe("BatchController apply", () => {
       if (next === null) mode.mockImplementation(() => { throw new Error("editor closed during final readback"); });
     });
     test.setProcessAfterHook((path) => setBuffer(test.contents.get(path)!));
-    await test.controller.undo((key) => key);
+    await test.controller.undo(createTranslator("en"));
 
     expect(test.processCalls()).toBe(1);
     expect(test.contents.get("a.md")).toBe("before:a.md");
     expect(test.getStored()).toEqual({ ...recovery, status: "pending" });
-    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchFailed");
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain(
+      createTranslator("en")("notice.batchRollbackIncomplete", { restored: 0, failed: 0, uncertain: 1, files: "a.md" }),
+    );
     mode.mockRestore();
     test.setPersistenceHook(null);
     await test.controller.undo((key) => key);

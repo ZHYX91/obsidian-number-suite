@@ -35,21 +35,11 @@ const snapshot: LastBatchSnapshot = {
   files: [{ path: "note.md", before: "# A", afterHash: "sha256:" + "a".repeat(64) }],
 };
 
-async function interruptedPromotion(olderRecordRemains: boolean) {
-  const test = harness();
-  const pending: LastBatchSnapshot = { ...snapshot,
-    createdAt: "2026-08-09T00:00:00.000Z",
-    status: "pending",
-    files: [{ path: "later.md", before: "# Later", afterHash: "sha256:" + "b".repeat(64) }],
-  };
-  await test.store.save(snapshot);
-  const failPromotion = vi.spyOn(test.adapter, olderRecordRemains ? "remove" : "rename");
-  failPromotion.mockRejectedValueOnce(new Error("Interrupted promotion"));
-  await expect(test.store.save(pending)).rejects.toThrow("Interrupted promotion");
-  expect(test.files.has(".obsidian/plugins/number-suite/recovery.json")).toBe(olderRecordRemains);
-  await expect(test.reload().load()).resolves.toEqual(pending);
-  return { ...test, pending, failPromotion };
-}
+const pending: LastBatchSnapshot = { ...snapshot,
+  createdAt: "2026-08-09T00:00:00.000Z",
+  status: "pending",
+  files: [{ path: "later.md", before: "# Later", afterHash: "sha256:" + "b".repeat(64) }],
+};
 
 describe("RecoveryStore", () => {
   it.each([{ files: [] }, { files: [snapshot.files[0], snapshot.files[0]] },
@@ -71,12 +61,15 @@ describe("RecoveryStore", () => {
     expect(storage.files.get(durable)).toBe("null");
   });
 
-  it("promotes the pending file and removes both paths when cleared", async () => {
+  it("uses alternating slots and removes both when cleared", async () => {
     const { files, store } = harness();
     await store.save(snapshot);
     expect(files.has(".obsidian/plugins/number-suite/recovery.json")).toBe(true);
     expect(files.has(".obsidian/plugins/number-suite/recovery.pending.json")).toBe(false);
     await expect(store.load()).resolves.toEqual(snapshot);
+    await store.save(pending);
+    expect(files.size).toBe(2);
+    await expect(store.load()).resolves.toEqual(pending);
     await store.save(null);
     expect(files.size).toBe(0);
   });
@@ -87,30 +80,41 @@ describe("RecoveryStore", () => {
     await expect(store.load()).resolves.toEqual(snapshot);
   });
 
-  it.each([true, false])("retains the latest snapshot after a partial retry write (older record remains: %s)", async (olderRecordRemains) => {
-    const test = await interruptedPromotion(olderRecordRemains);
+  it.each([true, false])("retains prior recovery after interrupted writes (partial bytes: %s)", async (partial) => {
+    const test = harness();
+    await test.store.save(snapshot);
     vi.spyOn(test.adapter, "write").mockImplementationOnce(async (path, source) => {
-      test.files.set(path, source.slice(0, 12));
+      if (partial) test.files.set(path, source.slice(0, 12));
       throw new Error("Interrupted write");
     });
-    await expect(test.store.save({ ...test.pending, createdAt: "2026-08-10T00:00:00.000Z" })).rejects.toThrow("Interrupted write");
-    await expect(test.reload().load()).resolves.toEqual(test.pending);
+    await expect(test.store.save(pending)).rejects.toThrow("Interrupted write");
+    await expect(test.reload().load()).resolves.toEqual(snapshot);
+    await test.store.save(pending);
+    await expect(test.reload().load()).resolves.toEqual(pending);
   });
 
-  it.each([true, false])("stops before overwriting if promotion still fails (older record remains: %s)", async (olderRecordRemains) => {
-    const test = await interruptedPromotion(olderRecordRemains);
-    const write = vi.spyOn(test.adapter, "write");
-    test.failPromotion.mockRejectedValueOnce(new Error("Still cannot promote"));
-    await expect(test.store.save({ ...test.pending, createdAt: "2026-08-10T00:00:00.000Z" })).rejects.toThrow("Still cannot promote");
-    expect(write).not.toHaveBeenCalled();
-    await expect(test.reload().load()).resolves.toEqual(test.pending);
+  it("handles adapter rejection after exact bytes have already landed", async () => {
+    const test = harness();
+    await test.store.save(snapshot);
+    vi.spyOn(test.adapter, "write").mockImplementationOnce(async (path, source) => {
+      test.files.set(path, source);
+      throw new Error("Late rejection");
+    });
+    await test.store.save(pending);
+    await expect(test.reload().load()).resolves.toEqual(pending);
   });
 
-  it("keeps the latest temp recoverable if clearing is interrupted", async () => {
-    const test = await interruptedPromotion(true);
-    test.failPromotion.mockRejectedValueOnce(new Error("Cannot clear recovery"));
-    await expect(test.store.save(null)).rejects.toThrow("Cannot clear recovery");
-    await expect(test.reload().load()).resolves.toEqual(test.pending);
+  it.each(["commit-slot", "previous-slot", "silent-no-op"] as const)("keeps the latest snapshot through %s clear failure", async (failure) => {
+    const test = harness();
+    await test.store.save(snapshot);
+    await test.store.save(pending);
+    vi.spyOn(test.adapter, "remove").mockImplementation(async (path) => {
+      if (failure === "silent-no-op") return;
+      if (path.endsWith("/recovery.pending.json") === (failure === "commit-slot")) throw new Error("Cannot clear recovery");
+      test.files.delete(path);
+    });
+    await expect(test.store.save(null)).rejects.toThrow(/clear.*recovery/);
+    await expect(test.reload().load()).resolves.toEqual(pending);
   });
 
   it("writes independently readable recovery copies that survive clearing the active record", async () => {

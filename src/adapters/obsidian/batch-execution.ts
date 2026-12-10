@@ -273,15 +273,22 @@ export class BatchExecution {
         !retainAll && rollback.every((result) => result.status === "restored") ? snapshot : undoPending);
       return { status: "write-failed", conflict: isBatchConflict(error), ...settled };
     }
+    let settlementErrors: ReadonlyMap<string, unknown>;
     try {
       await this.persistence.setLastBatch(null);
-      await this.verifyCompletedWrites(verified, false);
+      settlementErrors = await this.verifyBoundFiles(verified, "after");
     } catch (error) {
+      settlementErrors = new Map(verified.map(({ path }) => [path, error]));
+    }
+    if (settlementErrors.size > 0) {
       // The original bytes were already verified. Further writes without the
       // recorded recovery would risk reintroducing the numbered contents.
-      console.error("Number Suite could not confirm Undo settlement", error);
+      console.error("Number Suite could not confirm Undo settlement", settlementErrors.values().next().value);
+      const rollback = verified.map<BatchRollbackResult>(({ path }) => settlementErrors.has(path)
+        ? { path, status: "uncertain", error: settlementErrors.get(path) }
+        : { path, status: "restored" });
       const recoverySaved = await this.retainRecovery(undoPending);
-      return { status: "write-failed", conflict: isBatchConflict(error), rollback: [], recoverySaved };
+      return { status: "write-failed", conflict: false, rollback, recoverySaved };
     }
     return { status: "undone", count: restored.length };
   }
