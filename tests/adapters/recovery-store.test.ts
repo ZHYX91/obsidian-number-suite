@@ -58,7 +58,53 @@ describe("RecoveryStore", () => {
     const durable = ".obsidian/plugins/number-suite/recovery.json";
     const storage = harness({ [durable]: "null" });
     await expect(storage.store.load()).rejects.toThrow("recovery snapshot");
-    expect(storage.files.get(durable)).toBe("null");
+    await expect(storage.store.save(pending)).rejects.toThrow("recovery snapshot");
+    expect([...storage.files]).toEqual([[durable, "null"]]);
+  });
+
+  it.each([true, false])("can retry a truncated first save after reopening (adapter throws: %s)", async (throws) => {
+    const test = harness();
+    vi.spyOn(test.adapter, "write").mockImplementationOnce(async (path, source) => {
+      test.files.set(path, source.slice(0, 12));
+      if (throws) throw new Error("Interrupted write");
+    });
+
+    await expect(test.store.save(pending)).rejects.toThrow(throws ? "Interrupted write" : "Could not verify");
+    expect(test.files.size).toBe(0);
+    const reopened = test.reload();
+    await expect(reopened.load()).resolves.toBeNull();
+    await reopened.save(pending);
+    await expect(reopened.load()).resolves.toEqual(pending);
+    expect(test.files.size).toBe(1);
+  });
+
+  it("ignores an unactivated staging file left by an interrupted first save", async () => {
+    const staged = ".obsidian/plugins/number-suite/recovery-staging-00000000-0000-4000-8000-000000000000.tmp";
+    const bytes = JSON.stringify({ revision: 2, snapshot: pending });
+    const test = harness({ [staged]: bytes });
+    await expect(test.store.load()).resolves.toBeNull();
+    await test.store.save(snapshot);
+    await expect(test.reload().load()).resolves.toEqual(snapshot);
+    expect(test.files.get(staged)).toBe(bytes);
+  });
+
+  it.each([true, false])("verifies a rejected promotion of the first save (rename completed: %s)", async (moved) => {
+    const test = harness();
+    const rename = test.adapter.rename;
+    vi.spyOn(test.adapter, "rename").mockImplementationOnce(async (from, to) => {
+      if (moved) await rename(from, to);
+      throw new Error("Promotion refused");
+    });
+
+    if (moved) {
+      await test.store.save(pending);
+      await expect(test.reload().load()).resolves.toEqual(pending);
+      expect(test.files.size).toBe(1);
+    } else {
+      await expect(test.store.save(pending)).rejects.toThrow("Promotion refused");
+      await expect(test.reload().load()).resolves.toBeNull();
+      expect(test.files.size).toBe(0);
+    }
   });
 
   it("uses alternating slots and removes both when cleared", async () => {

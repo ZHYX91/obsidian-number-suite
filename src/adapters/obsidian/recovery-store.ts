@@ -50,15 +50,12 @@ export class RecoveryStore {
     const revision = (current?.revision ?? 1) + 1;
     if (!Number.isSafeInteger(revision)) throw new InvalidBatchRecoveryError("Number Suite batch recovery revision exhausted.");
     const source = serializeRecord(snapshot, revision);
-    const adapter = this.app.vault.adapter;
-    try {
-      await adapter.write(inactive, source);
-    } catch (error) {
-      // The adapter can reject after publishing the bytes.
-      if (!await adapter.exists(inactive) || await adapter.read(inactive) !== source) throw error;
+    if (current == null) {
+      await this.saveInitial(source);
+      return;
     }
-    if (await adapter.read(inactive) !== source) throw new Error("Could not verify the batch recovery snapshot.");
-    if (snapshot.status === "applied" && current != null) {
+    await this.writeVerified(inactive, source, () => this.app.vault.adapter.write(inactive, source));
+    if (snapshot.status === "applied") {
       try {
         await this.removeIfPresent(current.path);
       } catch (error) {
@@ -75,6 +72,35 @@ export class RecoveryStore {
     await this.app.vault.adapter.write(path, source);
     if (await this.app.vault.adapter.read(path) !== source) throw new Error("Could not verify the recovery archive.");
     return path;
+  }
+
+  private async saveInitial(source: string): Promise<void> {
+    // Until a valid slot exists, a torn write to either active name would block
+    // recovery. The loader only reads the active names, even after a restart.
+    const staged = normalizePath(`${this.directory}/recovery-staging-${crypto.randomUUID()}.tmp`);
+    const adapter = this.app.vault.adapter;
+    try {
+      await this.writeVerified(staged, source, () => adapter.write(staged, source));
+      await this.writeVerified(this.path, source, () => adapter.rename(staged, this.path));
+    } finally {
+      try {
+        await this.removeIfPresent(staged);
+      } catch (error) {
+        console.error("Number Suite could not remove the staging file for batch recovery", error);
+      }
+    }
+  }
+
+  private async writeVerified(path: string, source: string, write: () => Promise<void>): Promise<void> {
+    const adapter = this.app.vault.adapter;
+    try {
+      await write();
+    } catch (error) {
+      // The adapter can reject after publishing the bytes.
+      if (await adapter.exists(path) && await adapter.read(path) === source) return;
+      throw error;
+    }
+    if (await adapter.read(path) !== source) throw new Error("Could not verify the batch recovery snapshot.");
   }
 
   private async latest(): Promise<StoredRecovery | null> {
