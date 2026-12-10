@@ -93,7 +93,9 @@ describe("heading map live localization", () => {
         label("headingMap.expandRange.2"), label("headingMap.expandRange.3"), label("headingMap.expandRange.all"),
       ]);
       const zoomKeys = ["headingMap.zoomOut", "headingMap.actualSize", "headingMap.zoomIn", "headingMap.fit"];
-      expect(h.zoom.map((button) => button.getAttribute("aria-label"))).toEqual(zoomKeys.map(label));
+      expect(h.zoom.map((button) => button.getAttribute("aria-label"))).toEqual([
+        label("headingMap.zoomOut"), `100%. ${label("headingMap.actualSize")}`, label("headingMap.zoomIn"), label("headingMap.fit"),
+      ]);
       expect(h.zoom.map((button) => button.title)).toEqual(zoomKeys.map(label));
       expect(h.search.placeholder).toBe(label("headingMap.search"));
       expect(h.search.getAttribute("aria-label")).toBe(label("headingMap.search"));
