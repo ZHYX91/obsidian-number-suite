@@ -8,6 +8,7 @@ All notable changes to Number Suite are documented here.
 - Use the toolbar to move the selected section up or down. Search for a destination in Move section, see why a position is unavailable, and preview the new heading level before applying.
 - Keep heading-map controls usable in narrow panes. Share heading analysis across views and refresh only the views affected by a settings change.
 - Use a dedicated execution path for batch writes, Undo, and recovery. A conflicting edit is preserved so you can resolve it and retry Undo.
+- Keep optional same-note Wiki heading numbers visible when a literal `!` or `@` before the link is escaped. Continue treating unescaped embeds and stable references separately.
 
 [Compare 0.10.3 and 0.11.0](https://github.com/ZHYX91/obsidian-number-suite/compare/0.10.3...0.11.0)
 

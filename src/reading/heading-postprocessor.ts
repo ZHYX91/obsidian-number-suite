@@ -504,7 +504,9 @@ function readingReferenceSource(snapshot: SemanticSnapshot): Readonly<{
     for (const match of masked.matchAll(/\[\[([^#\]|\r\n]*)#(\^?[^\]|\r\n]+)(?:\|([^\]\r\n]+))?\]\]/gu)) {
       const target = match[2]?.trim();
       if (target == null || target.length === 0) continue;
-      if (line.text[match.index - 1] === "!" || isMarkdownSourceEscaped(line.text, match.index)) {
+      const prefix = match.index - 1;
+      if ((line.text[prefix] === "!" && !isMarkdownSourceEscaped(line.text, prefix))
+        || isMarkdownSourceEscaped(line.text, match.index)) {
         unverifiedLines.add(line.number);
       }
       candidates.push({

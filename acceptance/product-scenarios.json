@@ -939,6 +939,25 @@
         "Touch search cycles through both matching headings with visible position feedback. The setting survives disabling and re-enabling Number Suite.",
         "The touch-accessible move picker searches and previews the destination. A single confirmed move changes the heading level and keeps the section body and code together. One editor Undo restores the fixture byte for byte."
       ]
+    },
+    {
+      "id": "release-escaped-native-wiki-numbering",
+      "title": "Escaped punctuation preserves optional native Wiki heading numbers",
+      "surfaces": [
+        "desktop"
+      ],
+      "requiredCapabilities": {
+        "desktop": []
+      },
+      "steps": [
+        "Open Escaped Wiki prefixes.md in Live Preview. Use the Hierarchical scheme that starts at H1. With ordinary same-note Wiki heading enhancement off, verify that the escaped exclamation and escaped at-sign aliases render as native links without a heading number.",
+        "Turn on Enhance ordinary same-note Wiki heading links. In Live Preview and Reading View, verify each escaped-prefix alias and the plain alias receive exactly one number matching the Prefix destination heading. Verify that the escaped punctuation and authored aliases are visible. In Reading View follow one escaped-prefix link to the named heading.",
+        "Compare the unescaped embed and explicit reference controls with their initial rendering. Turn off ordinary Wiki heading enhancement and verify the three native link labels return to their original state. Preserve Escaped Wiki prefixes.md for exact source comparison after normal close."
+      ],
+      "expected": [
+        "Both escaped-prefix links retain native alias and navigation behavior while each receives one inert heading number when opted in. The two controls continue to render as an embed and an explicit reference, respectively.",
+        "Turning off the option removes only the optional native heading numbers. The archived Markdown bytes equal the frozen fixture."
+      ]
     }
   ]
 }
