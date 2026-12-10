@@ -566,7 +566,12 @@ export class NumberSuiteHeadingMapView extends ItemView {
     this.updateScaleControl();
     const searching = this.searchQuery.length > 0;
     const hasMatches = this.searchMatches.length > 0;
-    if (this.searchNavigation != null) this.searchNavigation.hidden = !searching;
+    if (this.searchNavigation != null) {
+      if ((!searching || !hasMatches) && this.searchNavigation.contains(this.contentEl.ownerDocument.activeElement)) {
+        this.searchInput?.focus();
+      }
+      this.searchNavigation.hidden = !searching;
+    }
     if (this.previousMatchButton != null) this.previousMatchButton.disabled = !hasMatches;
     if (this.nextMatchButton != null) this.nextMatchButton.disabled = !hasMatches;
     if (this.searchStatusEl != null) {

@@ -947,6 +947,23 @@ describe("heading map interactions", () => {
     expect(next?.disabled).toBe(true);
   });
 
+  it.each([0, 1])("returns focus to search if navigation button %i loses all results during refresh", async (index) => {
+    const view = await openMap("# Alpha\n# Beta");
+    const subject = view as unknown as Subject;
+    document.body.append(view.contentEl);
+    onTestFinished(() => view.contentEl.remove());
+    const search = view.contentEl.querySelector<HTMLInputElement>(".number-suite-heading-map-search")!;
+    const navigation = view.contentEl.querySelector<HTMLElement>(".number-suite-heading-map-search-navigation")!;
+    const step = navigation.querySelectorAll("button")[index]!;
+    search.value = "alpha";
+    search.dispatchEvent(new Event("input"));
+    step.focus();
+    expect(document.activeElement).toBe(step);
+    await subject.refreshMap("# Beta");
+    expect(step.disabled).toBe(true);
+    expect(document.activeElement).toBe(search);
+  });
+
   it.each([
     { label: "offscreen to the right", rect: new DOMRect(388, 80, 100, 44), offsets: [-160, 0] },
     { label: "offscreen above", rect: new DOMRect(208, 10, 100, 44), offsets: [0, 22] },
