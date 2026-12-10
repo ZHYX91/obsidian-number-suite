@@ -1032,11 +1032,57 @@ describe("BatchController apply", () => {
     await test.controller.undo((key) => key);
 
     expect(test.contents.get("a.md")).toBe("after-a");
-    expect(test.getStored()).toBe(recovery);
+    expect(test.getStored()).toEqual({ ...recovery, status: "pending" });
     expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.undoConflict");
     test.setPersistenceHook(null);
     await test.controller.undo((key) => key);
     expect(test.contents.get("a.md")).toBe("before:a.md");
+    expect(test.getStored()).toBeNull();
+  });
+
+  it("keeps verified Undo bytes and restores recovery if final verification fails after clearing it", async () => {
+    const recovery = await snapshot({ "a.md": "after-a" });
+    const test = harness({ "a.md": "after-a" }, recovery);
+    const { view, setBuffer } = test.addView("a.md", "after-a");
+    const mode = vi.spyOn(view, "getMode");
+    test.setPersistenceHook((next) => {
+      if (next === null) mode.mockImplementation(() => { throw new Error("editor closed during final readback"); });
+    });
+    test.setProcessAfterHook((path) => setBuffer(test.contents.get(path)!));
+    await test.controller.undo((key) => key);
+
+    expect(test.processCalls()).toBe(1);
+    expect(test.contents.get("a.md")).toBe("before:a.md");
+    expect(test.getStored()).toEqual({ ...recovery, status: "pending" });
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.batchFailed");
+    mode.mockRestore();
+    test.setPersistenceHook(null);
+    await test.controller.undo((key) => key);
+    expect(test.processCalls()).toBe(1);
+    expect(test.getStored()).toBeNull();
+  });
+
+  it("keeps recovery when a compensated file has an unreadable editor during verification", async () => {
+    const recovery = await snapshot({ "a.md": "after-a", "b.md": "after-b" });
+    const test = harness({ "a.md": "after-a", "b.md": "after-b" }, recovery);
+    const { view, setBuffer } = test.addView("a.md", "after-a");
+    const mode = vi.spyOn(view, "getMode");
+    test.setProcessAfterHook((path) => { if (path === "a.md") setBuffer(test.contents.get(path)!); });
+    test.setProcessHook((_path, call) => { if (call === 2) throw new Error("second file failed"); });
+    test.setReadHook(() => {
+      if (test.processCalls() === 3) mode.mockImplementation(() => { throw new Error("editor closed during readback"); });
+    });
+    await test.controller.undo(createTranslator("en"));
+
+    expect([...test.contents]).toEqual([["a.md", "after-a"], ["b.md", "after-b"]]);
+    expect(test.getStored()).toEqual({ ...recovery, status: "pending" });
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain(
+      createTranslator("en")("notice.batchRollbackIncomplete", { restored: 0, failed: 0, uncertain: 1, files: "a.md" }),
+    );
+    mode.mockRestore();
+    test.setReadHook(null);
+    await test.controller.undo((key) => key);
+    expect([...test.contents]).toEqual([["a.md", "before:a.md"], ["b.md", "before:b.md"]]);
     expect(test.getStored()).toBeNull();
   });
 

@@ -1,4 +1,4 @@
-import { TFile, type App, type TAbstractFile } from "obsidian";
+import { TFile, type App, type EventRef, type TAbstractFile } from "obsidian";
 
 import { ContentConflictError } from "../../application/conditional-replace";
 import { InvalidBatchRecoveryError } from "../../application/recovery-session";
@@ -265,9 +265,6 @@ export class BatchExecution {
       await this.writeForward(verified, restored, "undo");
       await this.verifyCompletedWrites(verified);
       this.assertActive();
-      await this.persistence.setLastBatch(null);
-      await this.verifyCompletedWrites(verified, false);
-      return { status: "undone", count: restored.length };
     } catch (error) {
       console.error("Number Suite batch restore failed", error);
       // An incomplete compensation must retain all original targets so the
@@ -276,6 +273,17 @@ export class BatchExecution {
         !retainAll && rollback.every((result) => result.status === "restored") ? snapshot : undoPending);
       return { status: "write-failed", conflict: isBatchConflict(error), ...settled };
     }
+    try {
+      await this.persistence.setLastBatch(null);
+      await this.verifyCompletedWrites(verified, false);
+    } catch (error) {
+      // The original bytes were already verified. Further writes without the
+      // recorded recovery would risk reintroducing the numbered contents.
+      console.error("Number Suite could not confirm Undo settlement", error);
+      const recoverySaved = await this.retainRecovery(undoPending);
+      return { status: "write-failed", conflict: isBatchConflict(error), rollback: [], recoverySaved };
+    }
+    return { status: "undone", count: restored.length };
   }
 
   private async retainRecovery(snapshot: LastBatchSnapshot | null): Promise<boolean> {
@@ -359,6 +367,11 @@ export class BatchExecution {
     const vault = this.app.vault;
     const filesByPath = byPath(files);
     const pathsByFile = new Map<TAbstractFile, string>(files.map(({ file, path }) => [file, path]));
+    const recordUncertainGroup = (error: unknown): void => {
+      for (const { path } of files) {
+        if (!errors.has(path)) errors.set(path, error);
+      }
+    };
     const recordChange = (file: TAbstractFile): void => {
       const originalPath = pathsByFile.get(file);
       if (originalPath != null) errors.set(originalPath, new BatchChangedError());
@@ -366,10 +379,13 @@ export class BatchExecution {
     };
     // Observe the full readback window so a later read cannot silently
     // invalidate the result for a file read earlier in the same group.
-    const events = typeof vault.on !== "function" || typeof vault.offref !== "function" ? [] : [
-      vault.on("modify", recordChange), vault.on("rename", recordChange), vault.on("delete", recordChange),
-    ];
+    const events: EventRef[] = [];
     try {
+      if (typeof vault.on === "function" && typeof vault.offref === "function") {
+        events.push(vault.on("modify", recordChange));
+        events.push(vault.on("rename", recordChange));
+        events.push(vault.on("delete", recordChange));
+      }
       for (const item of files) {
         if (requireActive) this.assertActive();
         try {
@@ -387,16 +403,28 @@ export class BatchExecution {
       for (const view of openBatchMarkdownViews(this.app)) {
         const item = filesByPath.get(view.file?.path ?? "");
         if (item == null) continue;
-        const current = displayedMarkdown(view);
-        // Obsidian may still be propagating the exact write to another pane.
-        if (view.file !== item.file || (current !== item.before && current !== item.after)) {
-          errors.set(item.path, new BatchChangedError());
+        try {
+          const current = displayedMarkdown(view);
+          // Obsidian may still be propagating the exact write to another pane.
+          if (view.file !== item.file || (current !== item.before && current !== item.after)) {
+            errors.set(item.path, new BatchChangedError());
+          }
+        } catch (error) {
+          errors.set(item.path, error);
         }
       }
-      return errors;
+    } catch (error) {
+      recordUncertainGroup(error);
     } finally {
-      for (const event of events) vault.offref(event);
+      for (const event of events) {
+        try {
+          vault.offref(event);
+        } catch (error) {
+          recordUncertainGroup(error);
+        }
+      }
     }
+    return errors;
   }
 
   private openMarkdownViewsCompatible(item: BoundBatchFile, expected: string, replacement: string): boolean {
