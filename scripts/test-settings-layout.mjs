@@ -176,11 +176,17 @@ try {
       }
       const pane = graphPage.locator(".number-suite-heading-map-view");
       const toolbar = graphPage.locator("main");
+      const documentScope = graphPage.getByRole("button", { name: "Document", exact: true });
+      await documentScope.focus();
       await pane.evaluate((element) => {
         element.style.width = "320px";
         element.style.height = "260px";
         element.querySelector("main").style.removeProperty("width");
       });
+      assert.ok(await documentScope.evaluate((element) => document.activeElement === element && element.getClientRects().length > 0),
+        "Shrinking the pane must preserve keyboard focus on the document scope button");
+      await graphPage.getByRole("searchbox").focus();
+      assert.equal(await documentScope.isVisible(), false, "The narrow layout can rely on the file button after focus leaves Document");
       for (const direction of ["ltr", "rtl"]) {
         await toolbar.evaluate((element, dir) => { element.dir = dir; element.scrollTop = 0; }, direction);
         const moveSection = graphPage.getByRole("button", { name: "Move section", exact: true });

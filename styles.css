@@ -1751,7 +1751,7 @@
   .number-suite-heading-map-toolbar-secondary { padding-inline: 8px; }
   .number-suite-heading-map-file { min-inline-size: 0; }
   .number-suite-heading-map-scope { justify-self: end; }
-  .number-suite-heading-map-scope button[data-map-scope="document"] { display: none; }
+  .number-suite-heading-map-scope button[data-map-scope="document"]:not(:focus) { display: none; }
   .number-suite-heading-map-scope button { max-inline-size: 36cqi; }
   .number-suite-heading-map-search-group { align-self: start; }
   .number-suite-heading-map-zoom { align-self: start; }
