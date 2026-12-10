@@ -28,7 +28,7 @@ Abre una nota Markdown y ejecuta **Abrir los controles de la nota actual** desde
 
 Las opciones de cada nota se guardan en Properties; la visualización no reescribe los títulos. La vista previa agrupa cambios y avisos por archivo y muestra sus cantidades. Despliega un archivo y carga más resultados para revisarlos todos. Desactivar el complemento detiene nuevas escrituras de lotes o de Deshacer; una escritura ya iniciada puede terminar. Si no se puede revertir con seguridad, conserva `recovery.json` en la carpeta del complemento y revisa primero las notas.
 
-Usa **Abrir el mapa mental de títulos** para recorrer la nota y **Ajustar estructura** para reordenar secciones. Para colocar una sección entera bajo otro título, activa **Visualización y apariencia → Permitir cambiar el encabezado padre al arrastrar** (desactivado de forma predeterminada). Suelta la sección en el centro del título de destino o elige el destino con **Mover sección**. El cambio se guarda en Markdown y se puede deshacer.
+Usa **Abrir el mapa mental de títulos** para recorrer la nota y **Ajustar estructura** para reordenar secciones. Para colocar una sección entera bajo otro título, activa **Visualización y apariencia → Permitir cambiar el encabezado padre** (desactivado de forma predeterminada). Suelta la sección en el centro del título de destino o elige el destino con **Mover sección**. El cambio se guarda en Markdown y se puede deshacer.
 
 <!-- section: captions -->
 ## Leyendas y referencias

@@ -25,12 +25,10 @@ import {
   toNumberingOptions,
   type NumberSuiteSettings,
 } from "../config/settings";
-import { parseAtxHeadings } from "../core/heading-parser";
-import { scanSemanticSourceLines } from "../core/document-semantics";
 import { isMarkdownSourceEscaped, maskInlineProtectedSyntax } from "../core/markdown-protection";
-import { scanPhysicalLines } from "../core/source-lines";
 import { WORD_JOINER } from "../core/markers";
-import { createDisplayPlan } from "../application/display-plan";
+import { projectHeadingDisplay } from "../application/display-plan";
+import { createSemanticSnapshot, type SemanticSnapshot, type SemanticSnapshotProvider } from "../application/semantic-snapshot";
 import {
   createSemanticDisplayPlan,
   type SemanticDisplayDecoration,
@@ -474,14 +472,14 @@ function precedingAtText(anchor: HTMLElement): Text | null {
 }
 
 /** Ordinary wiki links also occupy source order, including an entity-encoded or escaped @ prefix. */
-function readingReferenceSource(source: string): Readonly<{
+function readingReferenceSource(snapshot: SemanticSnapshot): Readonly<{
   referenceCandidates: readonly ReadingReferenceCandidate[];
   unverifiedReferenceLines: ReadonlySet<number>;
 }> {
-  const lines = scanSemanticSourceLines(source);
+  const { lines } = snapshot;
   // Keep native HTML and fence boundaries even when they are unavailable to the
   // semantic scanner; blanking both would hide HTML blocks from this safety gate.
-  const parserLines = scanPhysicalLines(source).map((line) => (
+  const parserLines = snapshot.protectedLines.map((line) => (
     line.frontmatter ? "" : lines[line.number]?.commentMaskedText ?? line.text
   ));
   const htmlRanges: Array<{ from: number; to: number }> = [];
@@ -798,6 +796,7 @@ export class HeadingReadingProcessor {
   constructor(
     private readonly app: App,
     private readonly getSettings: () => NumberSuiteSettings,
+    private readonly getSnapshot: SemanticSnapshotProvider = createSemanticSnapshot,
   ) {}
 
   forget(path: string): void {
@@ -1122,26 +1121,27 @@ export class HeadingReadingProcessor {
     effective: ReturnType<typeof resolveNoteSettings>,
     file: TFile,
   ): CachedReadingPlan {
-    const headings = parseAtxHeadings(source);
+    const snapshot = this.getSnapshot(source);
+    const { headings } = snapshot;
     const templateSources = displayTemplateSources(settings);
-    const displayPlan = createDisplayPlan(headings, {
+    const numbering = toNumberingOptions(settings, effective);
+    const displayPlan = projectHeadingDisplay(() => snapshot.numberedHeadings(numbering), {
       showVirtualNumbers: effective.showVirtualNumbers,
       virtualNumberFormat: settings.bodyHeadingNumberFormat,
       referenceNumberFormat: settings.referenceHeadingNumberFormat,
       concealStoredNumbers: effective.concealStoredNumbers,
       storedHeadingNumberStyleScope: settings.storedHeadingNumberStyleScope,
-      numbering: toNumberingOptions(settings, effective),
+      numbering,
       cleanupScope: effective.concealScope,
       templateSources,
       revealOnActiveLine: false,
       selections: [],
       composing: false,
     });
-    const numbering = toNumberingOptions(settings, effective);
     return {
       headings,
       displayPlan,
-      ...readingReferenceSource(source),
+      ...readingReferenceSource(snapshot),
       semanticPlan: createSemanticDisplayPlan(source, headings, {
         showCaptionNumbers: settings.showCaptionNumbers,
         captionSectionLevel: captionLevelForDisplay(settings),
@@ -1157,7 +1157,7 @@ export class HeadingReadingProcessor {
         templateSources,
         headingDisplayPlan: displayPlan,
         composing: false,
-      }),
+      }, snapshot),
     };
   }
 }

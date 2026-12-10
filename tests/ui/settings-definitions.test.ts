@@ -7,7 +7,7 @@ import { App, Setting, type DropdownComponent } from "obsidian";
 import { NumberSuiteSettingTab } from "../../src/app/settings-tab";
 import { createTranslator } from "../../src/config/i18n";
 import type { SettingsSaveStatus } from "../../src/config/settings-save-coordinator";
-import { cloneSettings, DEFAULT_SETTINGS, sanitizeSettings } from "../../src/config/settings";
+import { cloneSettings, DEFAULT_SETTINGS, sanitizeSettings, type NumberSuiteSettings } from "../../src/config/settings";
 import { installDomFixture } from "./dom-fixture";
 
 function createHost(
@@ -15,11 +15,11 @@ function createHost(
 ) {
   const host = {
     settings: cloneSettings(DEFAULT_SETTINGS),
-    saveSettings: vi.fn(async (next) => {
-      host.settings = cloneSettings(next);
-    }),
-    scheduleSettings: vi.fn((next) => {
-      host.settings = cloneSettings(next);
+    updateSettings: vi.fn(async (update: (draft: NumberSuiteSettings) => unknown, _persistence: string) => {
+      const draft = cloneSettings(host.settings);
+      const result = update(draft);
+      host.settings = sanitizeSettings(draft);
+      return result;
     }),
     settingsSaveStatus: () => status,
     subscribeSettingsSaveStatus: vi.fn((listener: (next: SettingsSaveStatus) => void) => {
@@ -115,7 +115,7 @@ describe("Number Suite settings controls", () => {
     for (const key of ["bodyHeadingNumberFormat", "outlineHeadingNumberFormat", "referenceHeadingNumberFormat"] as const) {
       const control = `views.${key}`;
       await tab.setControlValue(control, "current-only");
-      expect(host.saveSettings).toHaveBeenLastCalledWith(host.settings, "display");
+      expect(host.updateSettings).toHaveBeenLastCalledWith(expect.any(Function), "immediate");
       expect(sanitizeSettings(host.settings)[key]).toBe("current-only");
       expect(tab.getControlValue(control)).toBe("current-only");
       await expect(tab.setControlValue(control, "invalid")).rejects.toThrow();
@@ -130,7 +130,7 @@ describe("Number Suite settings controls", () => {
     const control = "views.allowHeadingLevelDragReparenting";
     expect(tab.getControlValue(control)).toBe(false);
     await tab.setControlValue(control, true);
-    expect(host.saveSettings).toHaveBeenCalled();
+    expect(host.updateSettings).toHaveBeenCalled();
     expect(sanitizeSettings(host.settings).allowHeadingLevelDragReparenting).toBe(true);
     expect(tab.getControlValue(control)).toBe(true);
     await expect(tab.setControlValue(control, "true")).rejects.toThrow();
@@ -192,8 +192,8 @@ describe("Number Suite settings controls", () => {
     expect(host.settings.showNoteNumbers).toBe(false);
     expect(host.settings.noteDisplayMode).toBe("source");
     expect(host.settings.excludedFolders).toEqual(["Private", "Archive", "Drafts, final"]);
-    expect(host.saveSettings).toHaveBeenCalledTimes(16);
-    expect(host.scheduleSettings).toHaveBeenCalledTimes(1);
+    expect(host.updateSettings.mock.calls.map(([, persistence]) => persistence))
+      .toEqual([...Array<string>(16).fill("immediate"), "scheduled"]);
   });
 
   it("rejects invalid values instead of silently persisting them", async () => {
@@ -207,8 +207,7 @@ describe("Number Suite settings controls", () => {
     await expect(tab.setControlValue("notes.displayMode", "numbers")).rejects.toThrow("Invalid value");
     await expect(tab.setControlValue("captions.figurePlacement", "sideways"))
       .rejects.toThrow("Invalid value");
-    expect(host.saveSettings).not.toHaveBeenCalled();
-    expect(host.scheduleSettings).not.toHaveBeenCalled();
+    expect(host.settings).toEqual(DEFAULT_SETTINGS);
   });
 
   it("shows a future-schema warning and disables imperative setting controls", () => {

@@ -11,8 +11,8 @@ describe("plugin recovery startup boundary", () => {
     expect(source).not.toContain("this.lastBatch = await");
   });
 
-  it("lets BatchController own the first recovery load at mutation and undo boundaries", () => {
-    const batch = readFileSync(new URL("../../src/commands/batch.ts", import.meta.url), "utf8");
+  it("lets batch execution own the first recovery load at mutation and undo boundaries", () => {
+    const batch = readFileSync(new URL("../../src/adapters/obsidian/batch-execution.ts", import.meta.url), "utf8");
     expect(batch).toContain("await this.persistence.ensureLoaded()");
     expect(batch.indexOf("await this.persistence.ensureLoaded()")).toBeLessThan(
       batch.indexOf("const snapshot = this.persistence.getLastBatch()"),

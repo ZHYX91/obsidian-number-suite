@@ -8,6 +8,7 @@ import { analyzeHeadingPrefix } from "../core/prefix-analysis";
 import type {
   CleanupScope,
   CleanupTemplateSource,
+  NumberedHeading,
   NumberingOptions,
   ParsedHeading,
 } from "../core/types";
@@ -64,15 +65,21 @@ export function createDisplayPlan(
   headings: readonly ParsedHeading[],
   options: DisplayPlanOptions,
 ): DisplayDecorationPlan[] {
+  return projectHeadingDisplay(() => numberHeadings(headings, options.numbering), options);
+}
+
+export function projectHeadingDisplay(
+  numbered: () => readonly NumberedHeading[],
+  options: DisplayPlanOptions,
+): DisplayDecorationPlan[] {
   const styleScope = options.storedHeadingNumberStyleScope ?? "off";
   if (!options.showVirtualNumbers && !options.concealStoredNumbers && styleScope === "off") {
     return [];
   }
-  const numbered = numberHeadings(headings, options.numbering);
   const currentLevelTemplates = options.virtualNumberFormat === "current-only" || options.referenceNumberFormat === "current-only"
     ? options.numbering.scheme.templates.map(compileTemplate) : [];
   const decorations: DisplayDecorationPlan[] = [];
-  for (const item of numbered) {
+  for (const item of numbered()) {
     const { heading } = item;
     const active = selectionTouchesHeading(heading, options.selections);
     if (options.composing && active) {

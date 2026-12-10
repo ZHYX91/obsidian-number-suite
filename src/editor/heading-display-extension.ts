@@ -33,12 +33,13 @@ import {
   toNumberingOptions,
   type NumberSuiteSettings,
 } from "../config/settings";
-import { displayCaptionNumbers, SemanticSnapshotCache } from "../application/semantic-snapshot";
+import { displayCaptionNumbers, SemanticSnapshotCache, type SemanticSnapshotProvider } from "../application/semantic-snapshot";
 import { meaningfulImageReplacementText } from "../core/caption-objects";
 import type { CaptionKind } from "../core/document-semantics";
 import type { NoteKind } from "../core/note-semantics";
 import type { ParsedHeading } from "../core/types";
-import { createDisplayPlan } from "../application/display-plan";
+import { projectHeadingDisplay } from "../application/display-plan";
+import { numberHeadings } from "../core/numbering-engine";
 import {
   createSemanticDisplayPlan,
   imageTooltipContentAtOffset,
@@ -524,9 +525,7 @@ export function captionBlockWidgetAnchor(
   };
 }
 
-const semanticSnapshots = new SemanticSnapshotCache();
-
-function caretMoveKeepsDecorations(before: EditorState, after: EditorState): boolean {
+function caretMoveKeepsDecorations(before: EditorState, after: EditorState, semanticSnapshots: SemanticSnapshotCache): boolean {
   const previous = before.selection.main;
   const next = after.selection.main;
   if (before.selection.ranges.length !== 1 || after.selection.ranges.length !== 1
@@ -547,6 +546,7 @@ function caretMoveKeepsDecorations(before: EditorState, after: EditorState): boo
 function buildAnchoredCaptionDecorations(
   state: EditorState,
   settingsProvider: () => NumberSuiteSettings,
+  semanticSnapshots: SemanticSnapshotCache,
 ): DecorationSet {
   const settings = settingsProvider();
   const livePreview = state.field(editorLivePreviewField, false) ?? false;
@@ -616,6 +616,7 @@ function buildAnchoredCaptionDecorations(
 
 export class HeadingDisplayController {
   private readonly views = new Set<EditorView>();
+  private readonly semanticSnapshots: SemanticSnapshotCache;
   private readonly contextMenuOffsets = new WeakMap<Editor, Readonly<{
     offset: number | null;
     source: string;
@@ -626,12 +627,16 @@ export class HeadingDisplayController {
   constructor(
     private readonly getSettings: () => NumberSuiteSettings,
     private readonly resolveWikiTarget?: (filePart: string, sourcePath: string) => boolean,
-  ) {}
+    getSnapshot?: SemanticSnapshotProvider,
+  ) {
+    this.semanticSnapshots = new SemanticSnapshotCache(getSnapshot);
+  }
 
   createExtension(): Extension {
     const views = this.views;
     const settingsProvider = this.getSettings;
     const resolveWikiTarget = this.resolveWikiTarget;
+    const semanticSnapshots = this.semanticSnapshots;
     const recordContextMenuOffset = (
       editor: Editor,
       offset: number | null,
@@ -639,7 +644,7 @@ export class HeadingDisplayController {
       timerWindow: Window | null,
     ): void => this.recordContextMenuOffset(editor, offset, filePath, timerWindow);
     const anchoredCaptionField = StateField.define<DecorationSet>({
-      create: (state) => buildAnchoredCaptionDecorations(state, settingsProvider),
+      create: (state) => buildAnchoredCaptionDecorations(state, settingsProvider, semanticSnapshots),
       update: (value, transaction) => {
         const refreshed = transaction.effects.some((effect) => effect.is(refreshHeadingDisplay));
         const modeChanged = transaction.startState.field(editorLivePreviewField, false)
@@ -648,11 +653,11 @@ export class HeadingDisplayController {
           !transaction.docChanged
           && !refreshed
           && !modeChanged
-          && (transaction.selection == null || caretMoveKeepsDecorations(transaction.startState, transaction.state))
+          && (transaction.selection == null || caretMoveKeepsDecorations(transaction.startState, transaction.state, semanticSnapshots))
         ) {
           return value;
         }
-        return buildAnchoredCaptionDecorations(transaction.state, settingsProvider);
+        return buildAnchoredCaptionDecorations(transaction.state, settingsProvider, semanticSnapshots);
       },
       provide: (field) => EditorView.decorations.from(field),
     });
@@ -703,7 +708,7 @@ export class HeadingDisplayController {
           || this.displayTree !== syntaxTree(update.state)
           || (update.selectionSet && (
             this.displayComposing !== this.isComposing()
-            || !caretMoveKeepsDecorations(update.startState, update.state)
+            || !caretMoveKeepsDecorations(update.startState, update.state, semanticSnapshots)
           ))
           || livePreviewChanged
           || previousFile !== currentFile
@@ -808,7 +813,10 @@ export class HeadingDisplayController {
         const templateSources = displayTemplateSources(settings);
         const composing = this.displayComposing;
         const numbering = toNumberingOptions(settings, effective);
-        const plan = createDisplayPlan(headings, {
+        // CodeMirror's current syntax tree remains authoritative for editor decorations.
+        const numbered = () => headings.length === snapshot.headings.length
+          ? snapshot.numberedHeadings(numbering) : numberHeadings(headings, numbering);
+        const plan = projectHeadingDisplay(numbered, {
           showVirtualNumbers: effective.showVirtualNumbers,
           virtualNumberFormat: settings.bodyHeadingNumberFormat,
           referenceNumberFormat: settings.referenceHeadingNumberFormat,

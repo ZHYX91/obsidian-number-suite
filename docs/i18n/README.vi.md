@@ -28,7 +28,7 @@ Mở một ghi chú Markdown, rồi chạy lệnh **Mở điều khiển của g
 
 Tùy chọn riêng của ghi chú được lưu vào Properties; bản thân việc hiển thị không viết lại tiêu đề. Bản xem trước thu gọn theo tệp và hiện số thay đổi, cảnh báo. Mở từng tệp rồi tải thêm để xem hết kết quả. Tắt plugin sẽ dừng các lần ghi mới của xử lý hàng loạt hoặc hoàn tác; lần ghi đã gửi vẫn có thể hoàn tất. Nếu không thể khôi phục an toàn, hãy giữ `recovery.json` trong thư mục plugin và kiểm tra các ghi chú trước.
 
-Dùng lệnh **Mở sơ đồ tư duy tiêu đề** để xem cấu trúc ghi chú và bật **Điều chỉnh cấu trúc** để sắp xếp các phần. Để chuyển cả phần xuống dưới một tiêu đề khác, hãy bật **Hiển thị và giao diện → Cho phép kéo để đổi tiêu đề cha** (mặc định tắt). Thả phần đó vào giữa tiêu đề đích hoặc chọn vị trí bằng **Di chuyển mục**. Thao tác này sửa Markdown và có thể hoàn tác.
+Dùng lệnh **Mở sơ đồ tư duy tiêu đề** để xem cấu trúc ghi chú và bật **Điều chỉnh cấu trúc** để sắp xếp các phần. Để chuyển cả phần xuống dưới một tiêu đề khác, hãy bật **Hiển thị và giao diện → Cho phép đổi tiêu đề cha** (mặc định tắt). Thả phần đó vào giữa tiêu đề đích hoặc chọn vị trí bằng **Di chuyển mục**. Thao tác này sửa Markdown và có thể hoàn tác.
 
 <!-- section: captions -->
 ## Chú thích và tham chiếu

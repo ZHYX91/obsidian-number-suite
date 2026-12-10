@@ -28,7 +28,7 @@ Abra uma nota Markdown e execute **Abrir controles da nota atual** na paleta de 
 
 As opções de cada nota são salvas em Properties; a exibição em si não reescreve títulos. A prévia agrupa alterações e avisos por arquivo e mostra suas quantidades. Expanda um arquivo e carregue mais resultados para conferir tudo. Desativar o plugin interrompe novas gravações de lotes ou de Desfazer; uma gravação já iniciada ainda pode terminar. Se não for possível reverter com segurança, mantenha `recovery.json` na pasta do plugin e confira as notas primeiro.
 
-Use **Abrir mapa mental dos títulos** para navegar pela nota e **Ajustar estrutura** para reordenar seções. Para mover uma seção inteira para baixo de outro título, ative **Exibição e aparência → Permitir mudar o título pai ao arrastar** (desativado por padrão). Solte a seção no centro do título de destino ou escolha o destino em **Mover seção**. A alteração no Markdown pode ser desfeita.
+Use **Abrir mapa mental dos títulos** para navegar pela nota e **Ajustar estrutura** para reordenar seções. Para mover uma seção inteira para baixo de outro título, ative **Exibição e aparência → Permitir mudar o título pai** (desativado por padrão). Solte a seção no centro do título de destino ou escolha o destino em **Mover seção**. A alteração no Markdown pode ser desfeita.
 
 <!-- section: captions -->
 ## Legendas e referências

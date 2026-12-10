@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cloneSettings,
   DEFAULT_SETTINGS,
   normalizePluginData,
   sanitizeSettings,
@@ -8,6 +9,7 @@ import {
   applySettingsControlValue,
   getSettingsControlValue,
 } from "../../src/app/settings-control-contract";
+import { settingsImpact } from "../../src/app/settings-impact";
 
 describe("native Wiki link enhancement setting", () => {
   it("is off by default, including for existing saved settings without the new field", () => {
@@ -30,12 +32,13 @@ describe("native Wiki link enhancement setting", () => {
 
   it("has an independent UI control and refreshes only display consumers", () => {
     const key = "references.enhanceNativeWikiHeadingLinks";
-    const enabled = applySettingsControlValue(DEFAULT_SETTINGS, key, true);
-    expect(enabled.settings.enhanceNativeWikiHeadingLinks).toBe(true);
-    expect(enabled.settings.showCrossReferences).toBe(DEFAULT_SETTINGS.showCrossReferences);
-    expect(enabled.impact).toBe("display");
-    expect(getSettingsControlValue(enabled.settings, key)).toBe(true);
-    const disabled = applySettingsControlValue(enabled.settings, key, false);
-    expect(disabled.settings.enhanceNativeWikiHeadingLinks).toBe(false);
+    const settings = cloneSettings(DEFAULT_SETTINGS);
+    applySettingsControlValue(settings, key, true);
+    expect(settings.enhanceNativeWikiHeadingLinks).toBe(true);
+    expect(settings.showCrossReferences).toBe(DEFAULT_SETTINGS.showCrossReferences);
+    expect(settingsImpact(DEFAULT_SETTINGS, settings)).toEqual(new Set(["editor", "reading", "tooltip"]));
+    expect(getSettingsControlValue(settings, key)).toBe(true);
+    applySettingsControlValue(settings, key, false);
+    expect(settings.enhanceNativeWikiHeadingLinks).toBe(false);
   });
 });

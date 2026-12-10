@@ -35,11 +35,11 @@ import type { EditableScheme } from "./scheme-editor-draft";
 import { SchemeSettingsRenderer } from "./scheme-settings-renderer";
 import { HEADING_LEVELS } from "../core/types";
 import { parseAtxHeadings } from "../core/heading-parser";
-import type { SettingsImpact } from "./settings-impact";
 import {
   applySettingsControlValue,
   getSettingsControlValue,
   isSettingsControlKey,
+  settingsControlPersistence,
   type SettingsControlKey,
 } from "./settings-control-contract";
 
@@ -98,13 +98,11 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
 
   override async setControlValue(key: string, value: unknown): Promise<void> {
     if (!isSettingsControlKey(key)) throw new Error(`Unsupported Number Suite setting: ${key}`);
-    const mutation = applySettingsControlValue(this.plugin.settings, key, value);
-    if (mutation.persistence === "scheduled") {
-      this.plugin.scheduleSettings(mutation.settings, mutation.impact);
-    } else {
-      await this.plugin.saveSettings(mutation.settings, mutation.impact);
-    }
-    if (mutation.refreshSurface) this.refreshSurface();
+    const refreshSurface = await this.plugin.updateSettings(
+      (draft) => applySettingsControlValue(draft, key, value),
+      settingsControlPersistence(key),
+    );
+    if (refreshSurface) this.refreshSurface();
   }
 
   private updateControl(key: SettingsControlKey, value: unknown): void {
@@ -116,7 +114,7 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
   private schemeRenderer(t: Translate): SchemeSettingsRenderer {
     return new SchemeSettingsRenderer(
       () => this.plugin.settings,
-      (update, impact, immediate, rerender) => this.commit(update, impact, immediate, rerender),
+      (update) => this.commitScheme(update),
       t,
       () => {
         const view = this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -192,7 +190,7 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
 
   private openResetModal(t: Translate): void {
     new ResetSettingsModal(this.app, t, () => {
-      void this.plugin.saveSettings(cloneSettings(DEFAULT_SETTINGS), "all")
+      void this.plugin.updateSettings((draft) => { Object.assign(draft, cloneSettings(DEFAULT_SETTINGS)); })
         .then(() => {
           this.schemeDrafts.clear();
           this.refreshSurface();
@@ -250,22 +248,11 @@ export class NumberSuiteSettingTab extends PluginSettingTab {
     }
   }
 
-  private commit(
-    update: (settings: NumberSuiteSettings) => void,
-    impact: SettingsImpact,
-    immediate = false,
-    rerender = false,
-  ): void {
-    const next = cloneSettings(this.plugin.settings);
-    update(next);
-    if (immediate) {
-      void this.plugin.saveSettings(next, impact).catch((error: unknown) => {
-        console.error("Number Suite: failed to save settings", error);
-      });
-    } else {
-      this.plugin.scheduleSettings(next, impact);
-    }
-    if (rerender) this.refreshSurface();
+  private commitScheme(update: (settings: NumberSuiteSettings) => void): void {
+    void this.plugin.updateSettings(update).catch((error: unknown) => {
+      console.error("Number Suite: failed to save settings", error);
+    });
+    this.refreshSurface();
   }
 
   private renderGeneral(container: HTMLElement, t: Translate): void {

@@ -103,19 +103,98 @@ try {
   }
   // Obsidian gives buttons an explicit display value, overriding the browser's hidden default.
   await page.setContent(`<style>button { display: inline-flex }</style>
-    <div class="number-suite-heading-map-toolbar"><button hidden>Move section</button></div>
-    <div class="modal-button-container number-suite-heading-reparent-actions"><button hidden>Move under target</button></div>`);
+    <div class="number-suite-heading-map-toolbar"><button hidden>Move section</button>
+      <div class="number-suite-heading-map-sibling-actions" hidden><button>Move section up</button></div>
+    </div>`);
   await page.addStyleTag({ path: "styles.css" });
   const moveActions = page.locator("button");
   assert.equal(await moveActions.count(), 2);
-  for (const button of await moveActions.all()) {
-    assert.equal(await button.isVisible(), false, "Inapplicable heading move actions must stay hidden");
-    await button.evaluate((element) => { element.hidden = false; });
-    assert.equal(await button.isVisible(), true, "An available heading move action must become visible");
+  for (const action of await moveActions.all()) {
+    assert.equal(await action.isVisible(), false, "Inapplicable heading move actions must stay hidden");
+    await action.evaluate((element) => { element.closest("[hidden]").hidden = false; });
+    assert.equal(await action.isVisible(), true, "An available heading move action must become visible");
   }
+  const graphToolbar = `<!doctype html><style>
+    * { box-sizing: border-box } body { font: 16px system-ui }
+    button { height: 30px; white-space: nowrap; font: inherit }
+    input { height: 34px; font: inherit }
+  </style><main class="number-suite-heading-map-toolbar">
+    <div class="number-suite-heading-map-toolbar-primary">
+      <button class="number-suite-heading-map-file">A long document name in a narrow pane</button>
+      <div class="number-suite-heading-map-scope">
+        <button data-map-scope="document">Document</button>
+        <button>Heading with a long selected subtree name</button>
+      </div>
+      <div class="number-suite-heading-map-search-group">
+        <input type="search" placeholder="Search headings">
+        <span class="number-suite-heading-map-search-status" role="status">Keine Treffer</span>
+        <div class="number-suite-heading-map-search-navigation">
+          <button>↑</button><button>↓</button>
+        </div>
+      </div>
+      <div class="number-suite-heading-map-zoom"><button>−</button><button>55%</button><button>+</button><button>⊞</button></div>
+    </div>
+    <div class="number-suite-heading-map-toolbar-secondary">
+      <button>Finish adjusting</button>
+      <div class="number-suite-heading-map-sibling-actions"><button>↑</button><button>↓</button></div>
+      <button>Move section</button>
+      <details class="number-suite-heading-map-options"><summary>View options</summary></details>
+    </div>
+  </main>`;
+  for (const hasTouch of [false, true]) {
+    const graphPage = await browser.newPage({ viewport: { width: 1024, height: 800 }, hasTouch });
+    try {
+      await graphPage.setContent(graphToolbar);
+      await graphPage.addStyleTag({ path: "styles.css" });
+      for (const width of [240, 320, 420, 610, 960]) {
+        for (const direction of ["ltr", "rtl"]) {
+          const measurement = await graphPage.locator("main").evaluate((toolbar, input) => {
+            toolbar.dir = input.direction;
+            toolbar.style.width = input.width + "px";
+            const bounds = toolbar.getBoundingClientRect();
+            const controls = Array.from(toolbar.querySelectorAll("input, button, summary"))
+              .filter((element) => element.getClientRects().length > 0).map((element) => element.getBoundingClientRect());
+            const buttons = Array.from(toolbar.querySelectorAll("button"))
+              .filter((element) => element.getClientRects().length > 0).map((element) => element.getBoundingClientRect());
+            return {
+              contained: controls.every((rect) => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
+              inputWidth: toolbar.querySelector("input").getBoundingClientRect().width,
+              minWidth: Math.min(...buttons.map((rect) => rect.width)),
+              minHeight: Math.min(...buttons.map((rect) => rect.height)),
+            };
+          }, { width, direction });
+          assert.ok(measurement.contained && measurement.inputWidth >= 112, `Graph toolbar at ${width}px ${direction} must fit: ${JSON.stringify(measurement)}`);
+          if (hasTouch) assert.ok(measurement.minWidth >= 44 && measurement.minHeight >= 44, "Graph toolbar touch targets must be 44px");
+        }
+      }
+    } finally { await graphPage.close(); }
+  }
+  await page.setContent(`<!doctype html><style>button { white-space: nowrap; font: 16px system-ui } main { width: 260px }</style>
+    <main class="number-suite-heading-reparent-positions">
+      <div class="number-suite-heading-reparent-position"><button>Move under “${"A".repeat(140)}”</button></div>
+    </main>`);
+  await page.addStyleTag({ path: "styles.css" });
+  const placementFits = await page.locator("main").evaluate((positions) => {
+    const button = positions.querySelector("button");
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const bounds = positions.getBoundingClientRect();
+    return [...range.getClientRects()].every((rect) => rect.left >= bounds.left && rect.right <= bounds.right);
+  });
+  assert.ok(placementFits, "An unbroken destination heading must wrap inside the move dialog");
+  await page.setContent(`<span class="number-suite-heading-map-search-status" role="status"></span>
+    <div class="number-suite-heading-reparent-detail" role="status"></div>`);
+  await page.addStyleTag({ path: "styles.css" });
+  const accessibility = await page.context().newCDPSession(page);
+  try {
+    const { nodes } = await accessibility.send("Accessibility.getFullAXTree");
+    assert.equal(nodes.filter((node) => !node.ignored && node.role?.value === "status").length, 2,
+      "Both search status regions must be exposed before they receive their first message");
+  } finally { await accessibility.detach(); }
   await checkSettingsTabsLayout(browser);
 
   console.log(`Settings preserve dropdown measurements, fit the German reset label, and provide 44px touch targets for tab paging; ${toggleLayouts} native-shape toggle layouts keep rendered text separate.`);
+  console.log("Heading-map toolbar fits narrow and wide panes in both directions and keeps 44px touch targets.");
 } finally {
   await browser.close();
 }

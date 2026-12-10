@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createTranslator } from "../../src/config/i18n";
 import { UI_LOCALES } from "../../src/config/language-options";
-import { DEFAULT_SETTINGS, sanitizeSettings, normalizePluginData } from "../../src/config/settings";
+import { cloneSettings, DEFAULT_SETTINGS, sanitizeSettings, normalizePluginData } from "../../src/config/settings";
 import { applySettingsControlValue, getSettingsControlValue } from "../../src/app/settings-control-contract";
+import { settingsImpact } from "../../src/app/settings-impact";
 
 const controls = [
   ["outline.enabled", "enhanceNativeOutline"],
@@ -18,13 +19,14 @@ describe("native Outline enhancement settings", () => {
     for (const [key, field] of controls) {
       expect(DEFAULT_SETTINGS[field]).toBe(true);
       expect(getSettingsControlValue(DEFAULT_SETTINGS, key)).toBe(true);
-      const disabled = applySettingsControlValue(DEFAULT_SETTINGS, key, false);
-      expect(disabled.settings[field]).toBe(false);
-      expect(disabled.impact).toBe("display");
+      const disabled = cloneSettings(DEFAULT_SETTINGS);
+      applySettingsControlValue(disabled, key, false);
+      expect(disabled[field]).toBe(false);
+      expect(settingsImpact(DEFAULT_SETTINGS, disabled)).toEqual(new Set(["outline"]));
       for (const [other, otherField] of controls) {
-        if (other !== key) expect(disabled.settings[otherField]).toBe(true);
+        if (other !== key) expect(disabled[otherField]).toBe(true);
       }
-      expect(disabled.settings.showVirtualNumbers).toBe(false);
+      expect(disabled.showVirtualNumbers).toBe(false);
     }
   });
 

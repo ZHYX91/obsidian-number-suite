@@ -427,15 +427,42 @@ describe("heading map write identity", () => {
     h.view.reparentButton.click();
     const picker = opened[0]!.contentEl;
     const target = picker.querySelector("select")!;
-    expect(document.activeElement).toBe(target);
+    const search = picker.querySelector<HTMLInputElement>("input[type=search]")!;
+    expect(document.activeElement).toBe(search);
     expect([...target.options].map((option) => option.value)).toContain(String(targetNode.line));
-    target.value = String(targetNode.line);
-    target.dispatchEvent(new Event("change"));
+    search.value = "not found";
+    search.dispatchEvent(new Event("input"));
+    expect(target.disabled).toBe(true);
+    expect(picker.querySelector("[role=status]")?.textContent).toBe("headingMap.searchEmpty");
+    search.value = "b";
+    search.dispatchEvent(new Event("input"));
+    expect(target.value).toBe(String(targetNode.line));
+    expect(picker.querySelector(".number-suite-heading-reparent-positions")?.textContent)
+      .toContain("headingMap.rearrange.levelChange");
     expect(h.transaction).not.toHaveBeenCalled();
     const confirm = [...picker.querySelectorAll("button")].find((button) => button.textContent === "headingMap.rearrange.inside")!;
     expect(confirm.disabled).toBe(false);
+    expect(document.getElementById(confirm.getAttribute("aria-describedby")!)?.textContent)
+      .toBe("headingMap.rearrange.levelChange");
     confirm.click();
     await vi.waitFor(() => expect(h.transaction).toHaveBeenCalledOnce());
+  });
+
+  it("moves the selected section through the toolbar even at overview scale", async () => {
+    const { view, transaction } = writeHarness();
+    await view.refreshMap(source);
+    view.buildToolbar();
+    view.setScaleAt(0.38, 0, 0);
+    const group = view.viewport.parentElement!.querySelector(".number-suite-heading-map-sibling-actions")!;
+    const [up, down] = [...group.querySelectorAll("button")];
+    expect(up?.disabled).toBe(true);
+    expect(down?.disabled).toBe(true);
+    const heading = view.roots[0]!.children[0]!;
+    view.sceneHost.querySelector<HTMLButtonElement>(`[data-node-id="${heading.id}"] [data-map-action=body]`)!.click();
+    expect(up?.disabled).toBe(true);
+    expect(down?.disabled).toBe(false);
+    down!.click();
+    expect(transaction).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -871,6 +898,35 @@ describe("heading map interactions", () => {
     expect(view.selectedId).toBe(first);
   });
 
+  it("lets toolbar buttons wrap search matches without rebuilding the canvas", async () => {
+    const view = await openMap("# Alpha\n# Beta\n# Alpha two");
+    const subject = view as unknown as Subject;
+    const search = view.contentEl.querySelector<HTMLInputElement>(".number-suite-heading-map-search")!;
+    const navigation = view.contentEl.querySelector<HTMLElement>(".number-suite-heading-map-search-navigation")!;
+    const [previous, next] = [...navigation.querySelectorAll("button")];
+    expect(navigation.hidden).toBe(true);
+    expect(navigation.contains(view.contentEl.querySelector(".number-suite-heading-map-search-status"))).toBe(false);
+    search.value = "alpha";
+    search.dispatchEvent(new Event("input"));
+    expect(navigation.hidden).toBe(false);
+    expect(previous?.getAttribute("aria-label")).toBe("headingMap.searchPrevious");
+    const canvas = subject.sceneHost.firstElementChild;
+    previous!.click();
+    expect(subject.selectedId).toBe(subject.searchMatches[subject.searchMatches.length - 1]);
+    next!.click();
+    expect(subject.selectedId).toBe(subject.searchMatches[0]);
+    expect(subject.sceneHost.firstElementChild).toBe(canvas);
+    subject.setScaleAt(0.5, 0, 0);
+    const reset = view.contentEl.querySelector<HTMLButtonElement>(".number-suite-heading-map-scale")!;
+    expect(reset.getAttribute("aria-label")).toBe("headingMap.focusSelection");
+    reset.click();
+    expect(subject.scale).toBe(1);
+    search.value = "missing";
+    search.dispatchEvent(new Event("input"));
+    expect(previous?.disabled).toBe(true);
+    expect(next?.disabled).toBe(true);
+  });
+
   it("retains the same card control across refreshes without stealing focus from the search field", async () => {
     const view = await openMap("# Root\n## A");
     document.body.append(view.contentEl);
@@ -901,11 +957,12 @@ describe("heading map interactions", () => {
       view.searchQuery = query;
       view.render();
       expect(view.searchMatches).toEqual([view.roots[0]!.id]);
+      view.cycleSearch(false);
       expect(status.textContent).toBe("1 / 1");
     }
     view.searchQuery = "absent";
     view.render();
-    expect(status.textContent).toBe("0 / 0");
+    expect(status.textContent).toBe("No matches");
     view.searchQuery = "";
     view.render();
     expect(status.textContent).toBe("");

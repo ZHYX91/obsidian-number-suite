@@ -1,4 +1,4 @@
-import { createDisplayPlan } from "../application/display-plan";
+import { projectHeadingDisplay } from "../application/display-plan";
 import {
   displayTemplateSources,
   toNumberingOptions,
@@ -7,14 +7,12 @@ import {
 import { parseNoteOverrides, resolveNoteSettings } from "../config/frontmatter";
 import {
   blockTargetKey,
-  numberCaptions,
   normalizeSemanticTarget,
   type ResolvedSemanticTitleTarget,
-  type CaptionKind,
+  type CaptionKind, type NumberedCaption,
   type SemanticDocument,
 } from "../core/document-semantics";
-import { createSemanticSnapshot } from "../application/semantic-snapshot";
-import { numberHeadings } from "../core/numbering-engine";
+import { createSemanticSnapshot, type SemanticSnapshot, type SemanticSnapshotProvider } from "../application/semantic-snapshot";
 import {
   compileTemplate,
   renderCompiledTemplate,
@@ -130,15 +128,13 @@ function displaySegments(
 
 function headingTargets(
   targetIds: ReadonlyMap<number, string>,
-  headings: readonly ParsedHeading[],
+  snapshot: SemanticSnapshot,
   settings: NumberSuiteSettings,
-  frontmatter: unknown,
+  effective: ReturnType<typeof resolveNoteSettings>,
 ): NumberSuiteHeadingTargetV2[] {
-  const overrides = parseNoteOverrides(frontmatter);
-  const effective = resolveNoteSettings(settings, overrides);
   const numbering = toNumberingOptions(settings, effective);
-  const numbered = numberHeadings(headings, numbering);
-  const decorations = createDisplayPlan(headings, {
+  const numbered = snapshot.numberedHeadings(numbering);
+  const decorations = projectHeadingDisplay(() => numbered, {
     showVirtualNumbers: effective.showVirtualNumbers,
     concealStoredNumbers: effective.concealStoredNumbers,
     numbering,
@@ -187,10 +183,10 @@ function headingTargets(
 
 function captionTargets(
   targetIds: ReadonlyMap<number, string>,
-  semantics: SemanticDocument,
+  captions: readonly NumberedCaption[],
   settings: NumberSuiteSettings,
 ): NumberSuiteCaptionTargetV2[] {
-  return numberCaptions(semantics.captions).map((caption) => {
+  return captions.map((caption) => {
     const authoredText = targetAuthoredText(caption.content);
     const enabled = settings.showCaptionNumbers;
     return {
@@ -237,6 +233,7 @@ function semanticReferences(
 export function exportSemanticSnapshotV2(
   settings: NumberSuiteSettings,
   request: NumberSuiteInteropRequestV2,
+  getSnapshot: SemanticSnapshotProvider = createSemanticSnapshot,
 ): NumberSuiteSemanticSnapshotV2 {
   if (request.schema !== NUMBER_SUITE_INTEROP_SCHEMA_V2) {
     throw new Error("Unsupported Number Suite interoperability schema.");
@@ -254,20 +251,14 @@ export function exportSemanticSnapshotV2(
       references: [],
     };
   }
-  const snapshot = createSemanticSnapshot(request.authoredMarkdown);
+  const snapshot = getSnapshot(request.authoredMarkdown);
   const semantics = snapshot.semantics;
   const targetIds = new Map<number, string>();
   for (const [line, id] of semantics.blockTargetIds) {
     if (id != null && id.length <= 128) targetIds.set(line, id);
   }
-  const parsedHeadings = snapshot.headings;
-  const headings = headingTargets(
-    targetIds,
-    parsedHeadings,
-    settings,
-    request.frontmatter,
-  );
-  const captions = captionTargets(targetIds, semantics, settings);
+  const headings = headingTargets(targetIds, snapshot, settings, effective);
+  const captions = captionTargets(targetIds, snapshot.numberedCaptions, settings);
   return {
     schema: NUMBER_SUITE_INTEROP_SCHEMA_V2,
     offsetEncoding: "utf16",
@@ -280,9 +271,10 @@ export function exportSemanticSnapshotV2(
 
 export function createNumberSuiteInteropApiV2(
   settings: () => NumberSuiteSettings,
+  getSnapshot: SemanticSnapshotProvider = createSemanticSnapshot,
 ): NumberSuiteInteropApiV2 {
   return {
     schema: NUMBER_SUITE_INTEROP_SCHEMA_V2,
-    exportSemanticSnapshot: (request) => exportSemanticSnapshotV2(settings(), request),
+    exportSemanticSnapshot: (request) => exportSemanticSnapshotV2(settings(), request, getSnapshot),
   };
 }

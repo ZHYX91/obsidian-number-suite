@@ -55,7 +55,7 @@ it("reuses decorations for ordinary caret movement and refreshes at source bound
   const plain = source.indexOf("Ordinary");
   const other = source.indexOf("More plain");
   view.dispatch({ selection: { anchor: plain } });
-  const heading = vi.spyOn(headingPlans, "createDisplayPlan");
+  const heading = vi.spyOn(headingPlans, "projectHeadingDisplay");
   const semantic = vi.spyOn(semanticPlans, "createSemanticDisplayPlan");
   try {
     for (let i = 0; i < 20; i++) view.dispatch({ selection: { anchor: plain + (i % 10) } });

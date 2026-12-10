@@ -1,61 +1,8 @@
 import { HEADING_LEVELS } from "../core/types";
 import { isUiLanguage } from "../config/language-options";
-import { cloneSettings, type NumberSuiteSettings } from "../config/settings";
-import type { SettingsImpact } from "./settings-impact";
+import type { NumberSuiteSettings } from "../config/settings";
 
-export type SettingsControlKey =
-  | "general.language"
-  | "general.showVirtualNumbers"
-  | "general.concealStoredNumbers"
-  | "general.storedHeadingNumberStyleScope"
-  | "general.concealScope"
-  | "captions.countScope"
-  | "captions.sectionLevel"
-  | "captions.showCaptionNumbers"
-  | "captions.centerFigure"
-  | "captions.centerTable"
-  | "captions.centerEquation"
-  | "captions.centerCode"
-  | "captions.figurePlacement"
-  | "captions.tablePlacement"
-  | "captions.equationPlacement"
-  | "captions.codePlacement"
-  | "captions.showImageCaptionTooltips"
-  | "references.showCrossReferences"
-  | "references.enhanceNativeWikiHeadingLinks"
-  | "outline.enabled"
-  | "outline.showLevels"
-  | "outline.showNumbers"
-  | "outline.showExtendedHeadings"
-  | "outline.showCaptions"
-  | "notes.showNoteNumbers"
-  | "notes.displayMode"
-  | "general.missingLevelStrategy"
-  | "cleanup.writeMarkers"
-  | "cleanup.cleanupScope"
-  | "cleanup.removeMultiplePrefixes"
-  | "cleanup.normalizeManualOnRenumber"
-  | "views.enableLivePreview"
-  | "views.enableReadingView"
-  | "views.enableSourceMode"
-  | "views.revealOnActiveLine"
-  | "views.bodyHeadingNumberFormat"
-  | "views.outlineHeadingNumberFormat"
-  | "views.allowHeadingLevelDragReparenting"
-  | "views.referenceHeadingNumberFormat"
-  | "views.virtualOpacity"
-  | "views.virtualGapEm"
-  | "views.excludedFolders"
-  | "views.batchBackupLimitMb";
-
-export interface SettingsControlMutation {
-  readonly settings: NumberSuiteSettings;
-  readonly impact: SettingsImpact;
-  readonly refreshSurface: boolean;
-  readonly persistence: "immediate" | "scheduled";
-}
-
-const SETTINGS_CONTROL_KEYS = new Set<SettingsControlKey>([
+const SETTINGS_CONTROL_KEYS = [
   "general.language",
   "general.showVirtualNumbers",
   "general.concealStoredNumbers",
@@ -99,10 +46,14 @@ const SETTINGS_CONTROL_KEYS = new Set<SettingsControlKey>([
   "views.virtualGapEm",
   "views.excludedFolders",
   "views.batchBackupLimitMb",
-]);
+] as const;
+
+export type SettingsControlKey = typeof SETTINGS_CONTROL_KEYS[number];
+
+const controlKeys = new Set<string>(SETTINGS_CONTROL_KEYS);
 
 export function isSettingsControlKey(value: string): value is SettingsControlKey {
-  return SETTINGS_CONTROL_KEYS.has(value as SettingsControlKey);
+  return controlKeys.has(value);
 }
 
 export function getSettingsControlValue(
@@ -156,55 +107,54 @@ export function getSettingsControlValue(
   }
 }
 
+export function settingsControlPersistence(key: SettingsControlKey): "scheduled" | "immediate" {
+  switch (key) {
+    case "views.virtualOpacity":
+    case "views.virtualGapEm":
+    case "views.excludedFolders":
+    case "views.batchBackupLimitMb":
+      return "scheduled";
+    default:
+      return "immediate";
+  }
+}
+
 export function applySettingsControlValue(
-  settings: NumberSuiteSettings,
+  next: NumberSuiteSettings,
   key: SettingsControlKey,
   value: unknown,
-): SettingsControlMutation {
-  const next = cloneSettings(settings);
-  let impact: SettingsImpact = "none";
-  let refreshSurface = false;
-  let persistence: SettingsControlMutation["persistence"] = "immediate";
+): boolean {
   switch (key) {
     case "general.language":
       if (!isUiLanguage(value)) throw invalidControlValue(key);
       next.language = value;
-      refreshSurface = true;
       break;
     case "general.showVirtualNumbers":
       next.showVirtualNumbers = controlBoolean(key, value);
-      impact = "display";
       break;
     case "general.concealStoredNumbers":
       next.concealStoredNumbers = controlBoolean(key, value);
-      impact = "display";
       break;
     case "general.storedHeadingNumberStyleScope":
       if (value !== "off" && value !== "templates" && value !== "common") throw invalidControlValue(key);
       next.storedHeadingNumberStyleScope = value;
-      impact = "display";
       break;
     case "general.concealScope":
       if (value !== "plugin" && value !== "templates" && value !== "common") throw invalidControlValue(key);
       next.concealScope = value;
-      impact = "display";
       break;
     case "captions.countScope":
       if (value !== "note" && value !== "section") throw invalidControlValue(key);
       next.captionCountScope = value;
-      refreshSurface = true;
-      impact = "display";
       break;
     case "captions.sectionLevel": {
       const level = HEADING_LEVELS.find((candidate) => String(candidate) === value);
       if (level === undefined) throw invalidControlValue(key);
       next.captionSectionLevel = level;
-      impact = "display";
       break;
     }
     case "captions.showCaptionNumbers":
       next.showCaptionNumbers = controlBoolean(key, value);
-      impact = "display";
       break;
     case "captions.centerFigure":
     case "captions.centerTable":
@@ -221,7 +171,6 @@ export function applySettingsControlValue(
         | "centerEquationCaptions"
         | "centerCodeCaptions";
       next[property] = controlBoolean(key, value);
-      impact = "display";
       break;
     }
     case "captions.figurePlacement":
@@ -240,56 +189,44 @@ export function applySettingsControlValue(
         | "equationCaptionPlacement"
         | "codeCaptionPlacement";
       next[property] = value;
-      impact = "display";
       break;
     }
     case "captions.showImageCaptionTooltips":
       next.showImageCaptionTooltips = controlBoolean(key, value);
-      impact = "display";
       break;
     case "references.showCrossReferences":
       next.showCrossReferences = controlBoolean(key, value);
-      impact = "display";
       break;
     case "references.enhanceNativeWikiHeadingLinks":
       next.enhanceNativeWikiHeadingLinks = controlBoolean(key, value);
-      impact = "display";
       break;
     case "outline.enabled":
       next.enhanceNativeOutline = controlBoolean(key, value);
-      impact = "display";
       break;
     case "outline.showLevels":
       next.showOutlineLevels = controlBoolean(key, value);
-      impact = "display";
       break;
     case "outline.showNumbers":
       next.showOutlineNumbers = controlBoolean(key, value);
-      impact = "display";
       break;
     case "outline.showExtendedHeadings":
       next.showOutlineExtendedHeadings = controlBoolean(key, value);
-      impact = "display";
       break;
     case "outline.showCaptions":
       next.showOutlineCaptions = controlBoolean(key, value);
-      impact = "display";
       break;
     case "notes.showNoteNumbers":
       next.showNoteNumbers = controlBoolean(key, value);
-      impact = "display";
       break;
     case "notes.displayMode":
       if (value !== "formatted" && value !== "source") throw invalidControlValue(key);
       next.noteDisplayMode = value;
-      impact = "display";
       break;
     case "general.missingLevelStrategy":
       if (value !== "fill-one" && value !== "current-only" && value !== "skip") {
         throw invalidControlValue(key);
       }
       next.missingLevelStrategy = value;
-      impact = "display";
       break;
     case "cleanup.writeMarkers": next.writeMarkers = controlBoolean(key, value); break;
     case "cleanup.cleanupScope":
@@ -307,7 +244,6 @@ export function applySettingsControlValue(
       const property = key.slice("views.".length) as
         | "enableLivePreview" | "enableReadingView" | "enableSourceMode" | "revealOnActiveLine";
       next[property] = controlBoolean(key, value);
-      impact = "display";
       break;
     }
     case "views.bodyHeadingNumberFormat":
@@ -315,37 +251,29 @@ export function applySettingsControlValue(
       if (value !== "scheme" && value !== "current-only") throw invalidControlValue(key);
       if (key === "views.bodyHeadingNumberFormat") next.bodyHeadingNumberFormat = value;
       else next.referenceHeadingNumberFormat = value;
-      impact = "display";
       break;
     case "views.outlineHeadingNumberFormat":
       if (value !== "follow-body" && value !== "scheme" && value !== "current-only") throw invalidControlValue(key);
       next.outlineHeadingNumberFormat = value;
-      impact = "display";
       break;
     case "views.allowHeadingLevelDragReparenting":
       next.allowHeadingLevelDragReparenting = controlBoolean(key, value);
       break;
     case "views.virtualOpacity":
       next.virtualOpacity = boundedControlNumber(key, value, 0.15, 1);
-      impact = "appearance";
-      persistence = "scheduled";
       break;
     case "views.virtualGapEm":
       next.virtualGapEm = boundedControlNumber(key, value, 0, 2);
-      impact = "appearance";
-      persistence = "scheduled";
       break;
     case "views.excludedFolders":
       if (typeof value !== "string") throw invalidControlValue(key);
       next.excludedFolders = parseExcludedFolders(value);
-      persistence = "scheduled";
       break;
     case "views.batchBackupLimitMb":
       next.batchBackupLimitMb = boundedControlNumber(key, value, 1, 100, true);
-      persistence = "scheduled";
       break;
   }
-  return { settings: next, impact, refreshSurface, persistence };
+  return key === "general.language" || key === "captions.countScope";
 }
 
 function invalidControlValue(key: string): Error {

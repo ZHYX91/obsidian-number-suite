@@ -288,7 +288,7 @@ export function bindCaptionObjects(
   source: string,
   lines: readonly SemanticSourceLine[] = scanSemanticSourceLines(source),
   captions = parseDocumentSemantics(source, lines).captions,
-  objects = scanCaptionObjects(source, lines),
+  objects: readonly CaptionObject[] = scanCaptionObjects(source, lines),
 ): BoundCaptionObject[] {
   const captionsByLine = new Map(captions.map((caption) => [caption.line, caption]));
   const candidates: CaptionBindingCandidate[] = [];

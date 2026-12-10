@@ -201,7 +201,7 @@ describe("custom scheme editing", () => {
     const card = [...container.querySelectorAll("details")].find((item) =>
       item.querySelector("summary")?.textContent?.includes(t("scheme.chinese-official")));
     card!.querySelector<HTMLButtonElement>(".number-suite-scheme-remove")!.click();
-    expect(commit).toHaveBeenLastCalledWith(expect.any(Function), "display", true, true);
+    expect(commit).toHaveBeenLastCalledWith(expect.any(Function));
     expect(settings.disabledBuiltInSchemeIds).toEqual(["chinese-official"]);
     expect(settings.selectedSchemeId).not.toBe("chinese-official");
 
@@ -211,7 +211,7 @@ describe("custom scheme editing", () => {
     const row = [...container.querySelectorAll<HTMLElement>("[data-name]")].find((item) =>
       item.dataset.name === t("scheme.chinese-official"));
     row!.querySelector("button")!.click();
-    expect(commit).toHaveBeenLastCalledWith(expect.any(Function), "display", true, true);
+    expect(commit).toHaveBeenLastCalledWith(expect.any(Function));
     expect(settings.disabledBuiltInSchemeIds).toEqual([]);
     expect(settings.selectedSchemeId).not.toBe("chinese-official");
   });

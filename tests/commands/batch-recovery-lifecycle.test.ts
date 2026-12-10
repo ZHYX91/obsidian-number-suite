@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Notice, type App } from "obsidian";
 
-import { BatchController, type BatchPersistence } from "../../src/commands/batch";
+import type { BatchPersistence } from "../../src/adapters/obsidian/batch-execution";
+import { BatchController } from "../../src/commands/batch";
 import { DEFAULT_SETTINGS } from "../../src/config/settings";
 
 beforeEach(() => {

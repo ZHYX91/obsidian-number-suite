@@ -1,12 +1,29 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_SETTINGS } from "../../src/config/settings";
+import { RecentSemanticSnapshots } from "../../src/application/semantic-snapshot";
 import {
   exportSemanticSnapshotV2,
+  createNumberSuiteInteropApiV2,
   NUMBER_SUITE_INTEROP_SCHEMA_V2,
 } from "../../src/integration/semantic-export";
 
 describe("Number Suite interoperability snapshot", () => {
+  it("reprojects exact shared source with each consumer's explicit Properties", () => {
+    const recent = new RecentSemanticSnapshots();
+    const api = createNumberSuiteInteropApiV2(
+      () => ({ ...DEFAULT_SETTINGS, selectedSchemeId: "hierarchical", showVirtualNumbers: true }),
+      (source) => recent.get(source),
+    );
+    const input = { schema: NUMBER_SUITE_INTEROP_SCHEMA_V2, authoredMarkdown: "# Heading\r\nFigure: Example" };
+    const initial = api.exportSemanticSnapshot({ ...input, frontmatter: null });
+    const other = api.exportSemanticSnapshot({ ...input, frontmatter: { "number-suite": ["heading.first-number.h1=6"] } });
+    expect(initial.headingTargets[0]?.derivedNumber).toBe("1");
+    expect(other.headingTargets[0]?.derivedNumber).toBe("6");
+    expect(other.captionTargets).toEqual(initial.captionTargets);
+    expect(api.exportSemanticSnapshot({ ...input, frontmatter: null })).toEqual(initial);
+  });
+
   it("keeps v2 whole-note ordinals when the displayed captions restart by section", () => {
     const input = { schema: NUMBER_SUITE_INTEROP_SCHEMA_V2, authoredMarkdown: "# A\nFigure: One\n# B\nFigure: Two ^fig\n@[[#^fig]]", frontmatter: null };
     const snapshot = exportSemanticSnapshotV2({ ...DEFAULT_SETTINGS, captionCountScope: "section", captionSectionLevel: 1 }, input);

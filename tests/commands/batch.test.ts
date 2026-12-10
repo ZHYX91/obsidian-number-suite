@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MarkdownView, Notice, TFile, TFolder, type App } from "obsidian";
 
-import { BatchController, type BatchPersistence } from "../../src/commands/batch";
+import type { BatchPersistence } from "../../src/adapters/obsidian/batch-execution";
+import { BatchController } from "../../src/commands/batch";
 import { DEFAULT_SETTINGS, type LastBatchSnapshot } from "../../src/config/settings";
 import { createTranslator, type Translate } from "../../src/config/i18n";
 import { digestText } from "../../src/core/text-digest";
@@ -331,6 +332,31 @@ describe("BatchController preview", () => {
     expect(test.getStored()).toBeNull();
     expect([...test.contents]).toEqual(before);
     expect(test.processCalls()).toBe(3);
+  });
+
+  it("reports the recovery archive before clearing settles and stays silent after unload", async () => {
+    const test = await leavePendingRecovery();
+    await test.controller.discardPendingRecovery((key) => key);
+    const messages = (Notice as unknown as { readonly messages: string[] }).messages;
+    messages.length = 0;
+    let finishClear!: () => void;
+    const clearing = new Promise<void>((resolve) => { finishClear = resolve; });
+    const clearEntered = vi.fn(() => clearing);
+    test.setPersistenceHook(async (next) => {
+      if (next == null) await clearEntered();
+    });
+
+    const discard = modal.discard!();
+    try {
+      await vi.waitFor(() => expect(clearEntered).toHaveBeenCalledOnce());
+      expect(messages).toEqual(["notice.batchRecoveryArchived"]);
+      test.controller.dispose();
+    } finally {
+      finishClear();
+      await discard;
+    }
+    expect(messages).toEqual(["notice.batchRecoveryArchived"]);
+    expect(test.getStored()).toBeNull();
   });
 
   it("keeps newer recovery if an old discard prompt is confirmed", async () => {

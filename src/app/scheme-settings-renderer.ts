@@ -20,7 +20,6 @@ import {
   type CustomNumberingScheme,
   type ParsedHeading,
 } from "../core/types";
-import type { SettingsImpact } from "./settings-impact";
 
 // Every preview uses the first counter value for each heading level.
 // This is a format sample, never the document's actual numbering state.
@@ -63,9 +62,6 @@ export function renderSchemeTemplatePreview(container: HTMLElement, template: st
 
 type SchemeCommit = (
   update: (settings: NumberSuiteSettings) => void,
-  impact: SettingsImpact,
-  immediate?: boolean,
-  rerender?: boolean,
 ) => void;
 
 function builtInName(id: string, t: Translate): string {
@@ -134,7 +130,7 @@ export class SchemeSettingsRenderer {
         for (const scheme of settings.customSchemes) dropdown.addOption(scheme.id, scheme.name);
         return dropdown.setValue(settings.selectedSchemeId).onChange((value) => this.commit((next) => {
           next.selectedSchemeId = value;
-        }, "display", true, true));
+        }));
       })
       .addButton((button) => button.setButtonText(t("settings.scheme.add")).setCta().onClick(() => {
         this.commit((next) => {
@@ -148,7 +144,7 @@ export class SchemeSettingsRenderer {
           };
           next.customSchemes.push(scheme);
           next.selectedSchemeId = scheme.id;
-        }, "display", true, true);
+        });
       }));
     const suggestion = recommendedSchemeForLocale(resolvedUiLocale(settings.language));
     if (suggestion !== settings.selectedSchemeId
@@ -160,7 +156,7 @@ export class SchemeSettingsRenderer {
           .setButtonText(t("settings.scheme.useSuggestion"))
           .onClick(() => this.commit((next) => {
             next.selectedSchemeId = suggestion;
-          }, "display", true, true)));
+          })));
     }
     this.renderPlaceholderHelp(container);
     const canDisable = enabledBuiltIns.length + settings.customSchemes.length > 1;
@@ -176,7 +172,7 @@ export class SchemeSettingsRenderer {
         .setButtonText(t("settings.scheme.enable"))
         .onClick(() => this.commit((next) => {
           next.disabledBuiltInSchemeIds = next.disabledBuiltInSchemeIds.filter((disabled) => disabled !== id);
-        }, "display", true, true)));
+        })));
     }
   }
 
@@ -196,7 +192,7 @@ export class SchemeSettingsRenderer {
     new Setting(container).addButton((button) => button
       .setButtonText(t("settings.scheme.history.clear"))
       .setWarning()
-      .onClick(() => this.commit((settings) => { settings.cleanupHistory = []; }, "display", true, true)));
+      .onClick(() => this.commit((settings) => { settings.cleanupHistory = []; })));
   }
 
   private renderPlaceholderHelp(container: HTMLElement): void {
@@ -251,7 +247,7 @@ export class SchemeSettingsRenderer {
           };
           settings.customSchemes.push(copy);
           settings.selectedSchemeId = copy.id;
-        }, "display", true, true);
+        });
       }))
       .addButton((button) => {
         button.buttonEl.addClass("number-suite-scheme-remove");
@@ -259,7 +255,7 @@ export class SchemeSettingsRenderer {
           this.commit((settings) => {
             if (!settings.disabledBuiltInSchemeIds.includes(id)) settings.disabledBuiltInSchemeIds.push(id);
             if (settings.selectedSchemeId === id) settings.selectedSchemeId = firstAvailableScheme(settings, id);
-          }, "display", true, true);
+          });
         });
       });
   }
@@ -437,7 +433,7 @@ export class SchemeSettingsRenderer {
             if (sameSchemeFields(current, next)) return;
             archiveScheme(settings, current);
             Object.assign(current, next, { revision: current.revision + 1 });
-          }, "display", true, true);
+          });
         });
       })
       .addButton((button) => {
@@ -457,7 +453,7 @@ export class SchemeSettingsRenderer {
           if (settings.selectedSchemeId === scheme.id) {
             settings.selectedSchemeId = firstAvailableScheme(settings, scheme.id);
           }
-        }, "display", true, true);
+        });
       }));
     updateValidation();
   }

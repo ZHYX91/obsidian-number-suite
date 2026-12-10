@@ -29,7 +29,7 @@ vi.mock("obsidian", async (importOriginal) => ({
 
 import NumberSuitePlugin from "../../src/app/plugin";
 import { createTranslator } from "../../src/config/i18n";
-import { cloneSettings, normalizePluginData } from "../../src/config/settings";
+import { normalizePluginData } from "../../src/config/settings";
 import { SettingsPersistenceSession } from "../../src/config/settings-persistence-session";
 
 describe("plugin localization lifecycle", () => {
@@ -117,15 +117,11 @@ describe("plugin localization lifecycle", () => {
     expect(commands).toHaveLength(13);
     const discardRecovery = commands.find(({ id }) => id.endsWith(":discard-pending-batch-recovery"));
     expect(discardRecovery?.name).toContain(createTranslator("en")("command.batch.discardRecovery"));
-    const chinese = cloneSettings(plugin.settings);
-    chinese.language = "zh";
-    plugin.scheduleSettings(chinese, "none");
+    await plugin.updateSettings((settings) => { settings.language = "zh"; }, "scheduled");
     expect(commands.every((command, index) => command.name !== originals[index]?.name)).toBe(true);
     expect(discardRecovery?.name).toContain(createTranslator("zh")("command.batch.discardRecovery"));
     expect(chrome.ribbonEl?.getAttribute("aria-label")).toBe(createTranslator("zh")("panel.ribbon"));
-    const english = cloneSettings(plugin.settings);
-    english.language = "en";
-    await plugin.saveSettings(english, "none");
+    await plugin.updateSettings((settings) => { settings.language = "en"; });
     expect(commands.map(({ id, name, callback, checkCallback }) => ({ id, name, callback, checkCallback }))).toEqual(originals);
     commands.forEach((command, index) => expect(chrome.localizedCommands[index]?.command).toBe(command));
     expect(chrome.ribbonEl?.getAttribute("title")).toBe(createTranslator("en")("panel.ribbon"));

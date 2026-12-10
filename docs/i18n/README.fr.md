@@ -28,7 +28,7 @@ Ouvrez une note Markdown, puis lancez **Ouvrir les réglages de la note actuelle
 
 Les choix propres à une note sont enregistrés dans ses Properties ; l’affichage lui-même ne réécrit pas les titres. L’aperçu regroupe les changements et avertissements par fichier, avec leurs nombres. Dépliez un fichier et chargez la suite pour tout examiner. Désactiver le module arrête les nouvelles écritures de traitement par lot et d’annulation ; une écriture déjà lancée peut se terminer. Si le retour en arrière ne peut pas être effectué sans écraser une modification, conservez `recovery.json` dans le dossier du module et vérifiez les notes.
 
-Lancez **Ouvrir la carte des titres** pour parcourir la note. Activez **Réorganiser la structure** pour réordonner les sections. Pour placer une section entière sous un autre titre, activez **Affichage et apparence → Autoriser le changement de titre parent par glisser-déposer** (désactivé par défaut). Déposez-la au centre du titre voulu ou choisissez la destination avec **Déplacer la section**. Cette modification du Markdown peut être annulée.
+Lancez **Ouvrir la carte des titres** pour parcourir la note. Activez **Réorganiser la structure** pour réordonner les sections. Pour placer une section entière sous un autre titre, activez **Affichage et apparence → Autoriser le changement de titre parent** (désactivé par défaut). Déposez-la au centre du titre voulu ou choisissez la destination avec **Déplacer la section**. Cette modification du Markdown peut être annulée.
 
 <!-- section: captions -->
 ## Légendes et renvois

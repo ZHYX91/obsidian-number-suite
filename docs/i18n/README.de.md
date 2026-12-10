@@ -28,7 +28,7 @@ Benötigt wird Obsidian 1.12.7 oder neuer auf Desktop oder Android. Das Verhalte
 
 Notizbezogene Anzeigeoptionen werden in den Properties gespeichert; die Anzeige selbst schreibt keine Überschrift um. Die Vorschau gruppiert Änderungen und Warnungen pro Datei mit eigenen Zählern. Klappe eine Datei auf und lade bei Bedarf weitere Ergebnisse. Beim Deaktivieren enden neue Schreibvorgänge von Stapelaktionen und Rückgängig; bereits gestartete können noch abschließen. Ist ein sicheres Zurücksetzen nicht möglich, behalte `recovery.json` im Plugin-Ordner und prüfe zuerst die Notizen.
 
-Mit **Mindmap der Überschriften öffnen** öffnest du die Übersicht. Aktiviere **Struktur anpassen**, um Abschnitte umzusortieren. Soll ein ganzer Abschnitt unter eine andere Überschrift, schalte zuerst **Anzeige und Darstellung → Übergeordnete Überschrift per Drag-and-drop wechseln** ein (standardmäßig aus). Ziehe den Abschnitt auf die Mitte der Zielüberschrift oder wähle das Ziel über **Abschnitt verschieben**. Die Änderung am Markdown lässt sich rückgängig machen.
+Mit **Mindmap der Überschriften öffnen** öffnest du die Übersicht. Aktiviere **Struktur anpassen**, um Abschnitte umzusortieren. Soll ein ganzer Abschnitt unter eine andere Überschrift, schalte zuerst **Anzeige und Darstellung → Wechsel der übergeordneten Überschrift erlauben** ein (standardmäßig aus). Ziehe den Abschnitt auf die Mitte der Zielüberschrift oder wähle das Ziel über **Abschnitt verschieben**. Die Änderung am Markdown lässt sich rückgängig machen.
 
 <!-- section: captions -->
 ## Beschriftungen und Verweise

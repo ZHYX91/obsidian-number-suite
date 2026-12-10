@@ -1,15 +1,7 @@
-import type {
-  DisplayDecorationPlan,
-  HeadingNumberPillKind,
-  StoredHeadingNumberPillKind,
-} from "./display-plan";
+import type { DisplayDecorationPlan, HeadingNumberPillKind } from "./display-plan";
+import { createHeadingPresentation, type StoredHeadingNumberPill } from "./heading-presentation";
 import type { HeadingSection } from "./heading-sections";
 import type { HeadingLevel } from "../core/types";
-
-export interface StoredHeadingNumberPill {
-  readonly label: string;
-  readonly kind: StoredHeadingNumberPillKind;
-}
 
 export interface HeadingMapNode {
   readonly id: string;
@@ -62,24 +54,12 @@ export interface HeadingMapOptions {
   readonly headingDisplayPlan: readonly DisplayDecorationPlan[];
 }
 
-const TRAILING_BLOCK_ID = /(?:^|[ \t])\^[A-Za-z0-9-]{1,128}[ \t]*$/u;
-
-function withoutBlockId(value: string): string {
-  return value.replace(TRAILING_BLOCK_ID, "").trim();
-}
-
 /** Project actionable headings through their nearest displayed ancestor. */
 export function createHeadingMap(
   sections: readonly HeadingSection[],
   options: HeadingMapOptions,
 ): HeadingMapNode[] {
-  const planByLine = new Map<number, DisplayDecorationPlan[]>();
-  for (const item of options.headingDisplayPlan) {
-    const linePlan = planByLine.get(item.line) ?? [];
-    linePlan.push(item);
-    planByLine.set(item.line, linePlan);
-  }
-
+  const present = createHeadingPresentation(options.headingDisplayPlan);
   const roots: HeadingMapNode[] = [];
   const displayed = new Map<HeadingSection, HeadingMapNode | null>();
   const previous = new Map<HeadingSection | null, HeadingMapNode | null>();
@@ -93,24 +73,12 @@ export function createHeadingMap(
       previous.set(section.parent, null);
       continue;
     }
-    const linePlan = planByLine.get(heading.line) ?? [];
-    const conceal = linePlan.find((item) => item.kind === "conceal");
-    const virtual = linePlan.find((item) => item.kind === "virtual");
-    const stored = linePlan.find((item) => item.kind === "stored");
-    const prefix = conceal?.sourceText ?? stored?.sourceText ?? "";
-    const visible = prefix.length > 0 && heading.content.startsWith(prefix)
-      ? heading.content.slice(prefix.length).trimStart()
-      : heading.content;
-    const title = withoutBlockId(visible);
     index += 1;
     const node: HeadingMapNode = {
       id: options.nodeIds?.get(heading.line) ?? `heading-${index}`,
       line: heading.line,
       level: heading.level,
-      title,
-      numberLabel: virtual?.label ?? stored?.label ?? null,
-      numberKind: virtual != null ? "virtual" : stored?.pillKind ?? null,
-      storedNumber: virtual != null && stored != null ? { label: stored.label, kind: stored.pillKind } : null,
+      ...present(heading),
       parentLine: section.parent?.line ?? null,
       siblingLines: { up: null, down: null },
       children: [],

@@ -4,7 +4,8 @@ import {
 import { navigateToLine } from "../adapters/navigate-to-line";
 import { nativeHeadingsInSource, rebaseNativeHeadings, updateOutlineStructure, syntheticRowIsCurrent, type OutlineStructure } from "./native-outline-source";
 import type { HeadingNumberPillKind } from "../application/display-plan";
-import type { StoredHeadingNumberPill } from "../application/heading-map";
+import type { StoredHeadingNumberPill } from "../application/heading-presentation";
+import { createSemanticSnapshot, type SemanticSnapshotProvider } from "../application/semantic-snapshot";
 import { headingNumberHint, identifyHeadingNumberPill } from "../ui/virtual-numeral";
 import { Menu, Notice, ItemView, MarkdownView, TFile, setIcon, type HeadingCache, type Plugin, type View } from "obsidian";
 import { planSameParentHeadingMove, type HeadingMovePlan } from "../application/heading-map-reorder";
@@ -14,6 +15,13 @@ import { createNativeOutlineProjection, type ExtraOutlineHeading } from "./nativ
 
 const NUMBER_CLASS = "number-suite-native-outline-number";
 const EXTRA_CLASS = "number-suite-native-outline-extra";
+const OUTLINE_DISPLAY_OPTIONS = [
+  ["showOutlineNumbers", "settings.outline.showNumbers"],
+  ["showOutlineLevels", "settings.outline.showLevels"],
+  ["showOutlineExtendedHeadings", "settings.outline.showExtended"],
+  ["showOutlineCaptions", "settings.outline.showCaptions"],
+] as const;
+type OutlineDisplaySetting = typeof OUTLINE_DISPLAY_OPTIONS[number][0];
 
 function setOutlineActionLabel(button: HTMLElement, action: string): void {
   button.setAttribute("aria-label", `Number Suite · ${action}`);
@@ -169,7 +177,8 @@ export class NativeOutlineEnhancer {
     private readonly openMap: (path: string) => void = () => undefined,
     private readonly mapLabel: () => string = () => "Open heading mind map",
     private readonly translate?: Translate,
-    private readonly saveSettings: (settings: NumberSuiteSettings) => Promise<void> = async () => undefined,
+    private readonly toggleDisplaySetting: (property: OutlineDisplaySetting) => Promise<void> = async () => undefined,
+    private readonly getSnapshot: SemanticSnapshotProvider = createSemanticSnapshot,
   ) {}
 
   start(): void {
@@ -279,17 +288,10 @@ export class NativeOutlineEnhancer {
     options.addEventListener("click", (event) => {
       event.preventDefault(); event.stopPropagation();
       const menu = new Menu();
-      const definitions = [
-        ["showOutlineNumbers", "settings.outline.showNumbers"],
-        ["showOutlineLevels", "settings.outline.showLevels"],
-        ["showOutlineExtendedHeadings", "settings.outline.showExtended"],
-        ["showOutlineCaptions", "settings.outline.showCaptions"],
-      ] as const;
-      for (const [property, key] of definitions) menu.addItem((item) => item
+      for (const [property, key] of OUTLINE_DISPLAY_OPTIONS) menu.addItem((item) => item
         .setTitle(this.translate?.(key) ?? key).setChecked(this.settings()[property])
         .onClick(() => {
-          const next = { ...this.settings(), [property]: !this.settings()[property] };
-          void this.saveSettings(next).then(() => this.refresh()).catch((error: unknown) => {
+          void this.toggleDisplaySetting(property).catch((error: unknown) => {
             console.error("Number Suite: failed to save Outline display options", error);
             new Notice(this.translate?.("settings.save.pending") ?? "Settings were not saved.");
           });
@@ -397,7 +399,7 @@ export class NativeOutlineEnhancer {
           }
           if (aligned == null && relocated == null) return nativeOnly(headings);
         }
-        const projection = createNativeOutlineProjection(source, relocated ?? headings, this.settings(), (kind) => {
+        const projection = createNativeOutlineProjection(this.getSnapshot(source), relocated ?? headings, this.settings(), (kind) => {
           const key = ("caption.kind." + kind.toLowerCase()) as Parameters<Translate>[0];
           return this.translate?.(key) ?? kind;
         });
@@ -783,7 +785,7 @@ export class NativeOutlineEnhancer {
     const prior = this.structures.get(path);
     let next: OutlineStructure;
     try {
-      next = updateOutlineStructure(previous, source, prior);
+      next = updateOutlineStructure(previous, source, prior, this.getSnapshot);
     } catch {
       this.forgetSource(path);
       this.updatePath(path);

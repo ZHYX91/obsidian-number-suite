@@ -1,14 +1,10 @@
 import type { HeadingCache } from "obsidian";
-import { parseDocumentSemantics, scanSemanticSourceLines } from "../core/document-semantics";
-import { parseAtxHeadings } from "../core/heading-parser";
-import { scanMarkdownProtectedLines } from "../core/markdown-protection";
+import { createSemanticSnapshot, type SemanticSnapshotProvider } from "../application/semantic-snapshot";
 import { sameOutlineTitle, type ExtraOutlineHeading } from "./native-outline-projection";
 
 /** Only source that can affect an Outline row, its numbering, or its navigation position. */
-export function readOutlineStructure(source: string) {
-  const lines = scanMarkdownProtectedLines(source);
-  const headings = parseAtxHeadings(source, lines);
-  const captions = parseDocumentSemantics(source, scanSemanticSourceLines(source, lines)).captions;
+export function readOutlineStructure(source: string, getSnapshot: SemanticSnapshotProvider = createSemanticSnapshot) {
+  const { protectedLines: lines, headings, semantics: { captions } } = getSnapshot(source);
   const frontmatter = lines.filter((line) => line.frontmatter).map((line) => line.text);
   const setext = lines.filter((line) => line.setextLevel != null);
   const content = [
@@ -50,12 +46,17 @@ function shiftAfter<R extends { offset: number; end: number }>(rows: Map<number,
 /** Editing ordinary words within one prose line preserves structure. Validate the
  * entire changed line and suffix before rebasing offsets; Markdown punctuation,
  * headings, Setext titles, captions, frontmatter and multiline edits take the full parser. */
-export function updateOutlineStructure(previous: string | undefined, next: string, prior: OutlineStructure | undefined): OutlineStructure {
-  if (prior == null || previous == null) return readOutlineStructure(next);
+export function updateOutlineStructure(
+  previous: string | undefined,
+  next: string,
+  prior: OutlineStructure | undefined,
+  getSnapshot: SemanticSnapshotProvider = createSemanticSnapshot,
+): OutlineStructure {
+  if (prior == null || previous == null) return readOutlineStructure(next, getSnapshot);
   let at = 0;
   const shared = Math.min(previous.length, next.length);
   while (at < shared && previous.charCodeAt(at) === next.charCodeAt(at)) at++;
-  if (at < prior.frontmatterEnd) return readOutlineStructure(next);
+  if (at < prior.frontmatterEnd) return readOutlineStructure(next, getSnapshot);
   const delta = next.length - previous.length;
   const tail = previous.slice(prior.lastStructuralOffset);
   if (at === previous.length && /^[\r\n][\p{L}\p{M}\p{N} .,，。\r\n]*$/u.test(tail)
@@ -66,9 +67,9 @@ export function updateOutlineStructure(previous: string | undefined, next: strin
   const nextEnd = end + delta;
   const plain = /^[\p{L}][\p{L}\p{M}\p{N} ,，。]*$/u;
   if (nextEnd < at || !plain.test(previous.slice(start, end)) || !plain.test(next.slice(start, nextEnd))
-    || previous.slice(end) !== next.slice(nextEnd)) return readOutlineStructure(next);
+    || previous.slice(end) !== next.slice(nextEnd)) return readOutlineStructure(next, getSnapshot);
   for (const heading of prior.native.values()) {
-    if (heading.offset === start) return readOutlineStructure(next);
+    if (heading.offset === start) return readOutlineStructure(next, getSnapshot);
   }
   if (!delta || at > prior.lastStructuralOffset) return prior;
   const native = shiftAfter(prior.native, end, delta);

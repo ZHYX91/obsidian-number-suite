@@ -14,6 +14,13 @@ export interface HeadingSection {
 /** Setext headings own sections even though only ATX headings are actionable cards. */
 export function parseHeadingSections(source: string, lines = scanMarkdownProtectedLines(source)) {
   const atx = parseAtxHeadings(source, lines);
+  return { atx, sections: buildHeadingSections(lines, atx) };
+}
+
+export function buildHeadingSections(
+  lines: readonly ReturnType<typeof scanMarkdownProtectedLines>[number][],
+  atx: readonly ParsedHeading[],
+): HeadingSection[] {
   const sections: HeadingSection[] = [];
   const stack: HeadingSection[] = [];
   let nextAtx = 0;
@@ -36,5 +43,5 @@ export function parseHeadingSections(source: string, lines = scanMarkdownProtect
     sections.push(section);
     stack.push(section);
   }
-  return { atx, sections };
+  return sections;
 }

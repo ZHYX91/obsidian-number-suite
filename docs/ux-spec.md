@@ -5,7 +5,7 @@ source_language: zh-CN
 translation_of: ux-spec.zh-CN.md
 translation_status: synced
 status: stable
-last_synced: 2026-11-29
+last_synced: 2026-12-10
 ---
 
 # Number Suite — UX specification
@@ -51,7 +51,7 @@ General provides a default-on Enhance native Outline switch. Turning it off remo
 
 H7–H9 dragging moves a complete section, including prose, captions and descendant headings, only among same-parent, same-level headings. An insertion marker identifies the destination. Changed source is rejected; one bounded editor transaction supports native Undo/Redo. Captions cannot move independently, and H1–H6 native operations stay available.
 
-The native Outline toolbar and Current note header open the heading map for their own source file, retaining that binding across focus changes. The command follows the active note. When source navigation requests overlap, the latest destination receives the cursor. Cross-reference copy uses the window where its menu or confirmation was activated. The map browses without writing until Adjust structure is explicitly enabled. That mode supports same-parent, same-level whole-section dragging and Move section up/down buttons. **Display & appearance → Allow drag-and-drop to change a heading’s parent** is off by default. With it enabled, drag to the center of a heading to place the section under it, or to an edge to insert beside it. The drop marker previews the destination. With a heading selected, **Move section** lets keyboard and touch users choose a destination heading and preview the available positions before applying. The moved subtree keeps its internal hierarchy and its heading levels shift where needed. When moving a section would cross or change a Markdown boundary, the move buttons and drop target explain the refusal. Invalid destinations do not write and retain a concise local reason after release; canceled and unchanged moves stay quiet. Adjust structure has a visible mode label, always-visible move controls, highlighted targets and before/after insertion lines. A matching Markdown editor and unchanged snapshot are required. The move preserves stored numbers and link text. Desktop and Android touch dragging require real-host evidence independently of button access.
+The native Outline toolbar and Current note header open the heading map for their own source file, retaining that binding across focus changes. The command follows the active note. When source navigation requests overlap, the latest destination receives the cursor. Cross-reference copy uses the window where its menu or confirmation was activated. The map browses without writing until Adjust structure is explicitly enabled. That mode supports same-parent, same-level whole-section dragging and Move section up/down buttons. **Display & appearance → Allow changing a heading’s parent** is off by default. With it enabled, drag to the center of a heading to place the section under it, or to an edge to insert beside it. The drop marker previews the destination. With a heading selected, **Move section** lets keyboard and touch users search destination headings, see why a position is unavailable, and preview the resulting heading level before applying. Fixed-size toolbar arrows also reorder the selected section under its current parent. The moved subtree keeps its internal hierarchy and its heading levels shift where needed. When moving a section would cross or change a Markdown boundary, the move buttons and drop target explain the refusal. Invalid destinations do not write and retain a concise local reason after release; canceled and unchanged moves stay quiet. Adjust structure has a visible mode label, always-visible move controls, highlighted targets and before/after insertion lines. A matching Markdown editor and unchanged snapshot are required. The move preserves stored numbers and link text. Desktop and Android touch dragging require real-host evidence independently of button access.
 
 The heading mind map connects H1-H9 headings to a virtual document root. The root displays the
 basename, a file icon instead of a heading number, and the direct top-level heading count. It remains
@@ -59,7 +59,7 @@ visible without headings and never merges with a same-name H1. Every parentless 
 to it, including an initial H2. Root body navigation opens the file top. Subtree scope uses the
 selected heading as root; the file-name breadcrumb returns to the document. Initially, two structural
 heading depths are visible at 100% scale; deeper branches are collapsed. Clicking the zoom percentage
-restores 100%. These presentation defaults never change Markdown or reset expansion on later edits.
+restores 100% and centers the selected item. These presentation defaults never change Markdown or reset expansion on later edits.
 
 The map projects headings only: captions are neither shown nor counted as child
 headings. Its default layout runs left to right, connecting a parent's right side to each child's
@@ -71,8 +71,9 @@ The mind map supports whole-document and Selected subtree scopes, 1/2/3/all stru
 expansion, left-to-right and top-to-bottom layouts, title/number search, Fit, empty-space panning,
 Ctrl/Cmd-wheel zoom around the pointer, and two-finger pinch zoom. Search may temporarily reveal the
 ancestors needed for matches, but must not alter structural counts or the user's session collapse
-intent; clearing search restores the session collapse state. Enter and Shift+Enter traverse matches
-in document order while a compact status reports the current and total match count. If the selected
+intent. Clearing search restores the session collapse state. Previous and Next buttons, Enter and
+Shift+Enter traverse matches in document order. Search reports the count, current match and
+no-match state. The toolbar arranges controls to fit the view’s width. If the selected
 match becomes hidden, its nearest visible ancestor takes its selection and screen position. Click
 selects a card; double-click or Enter on its body navigates to the exact source line. Edits to the
 current note may refresh the map without resetting selection, branch collapse, or the viewport for

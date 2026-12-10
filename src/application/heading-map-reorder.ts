@@ -10,6 +10,7 @@ export interface HeadingMovePlan {
   readonly original: string;
   readonly replacement: string;
   readonly resultSource: string;
+  readonly headingLevel: number;
   readonly nextHeadingLines: ReadonlyMap<number, number>;
 }
 
@@ -142,7 +143,9 @@ export function assessHeadingMove(
       || current.atx?.content !== section.atx?.content) return null;
     if (section.atx != null) nextHeadingLines.set(section.line, current.line);
   }
-  return Object.freeze({ expectedSource: source, from, to, original, replacement, resultSource: result, nextHeadingLines });
+  return Object.freeze({
+    expectedSource: source, from, to, original, replacement, resultSource: result, headingLevel: moving.level + levelDelta, nextHeadingLines,
+  });
 }
 
 /** Keep trailing spaces of nonblank lines (including hard breaks) with their section. */

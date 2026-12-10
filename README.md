@@ -50,7 +50,7 @@ or also common handwritten numbers. Each note can override whether to hide store
 
 Enable Obsidian’s core **Outline** plugin to navigate headings and captions there. In its toolbar, use **Display options** to choose which labels to show.
 
-Run **Open heading mind map** to browse the note. To reorder sections, turn on **Adjust structure**. To move a whole section under a different heading, first enable **Display & appearance → Allow drag-and-drop to change a heading’s parent** (off by default). Drop it on the new parent or select **Move section** to choose a destination. This changes the Markdown and supports Undo.
+Run **Open heading mind map** to browse the note. To reorder sections, turn on **Adjust structure**. To move a whole section under a different heading, first enable **Display & appearance → Allow changing a heading’s parent** (off by default). Drop it on the new parent or select **Move section** to choose a destination. This changes the Markdown and supports Undo.
 
 ### Extended H7–H9 headings
 

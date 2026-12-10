@@ -3,19 +3,19 @@ import {
   ItemView,
   MarkdownView,
   Modal,
-  type App,
   TFile,
   setIcon,
   type WorkspaceLeaf,
 } from "obsidian";
 
-import { applyModalDirection } from "./modal-direction";
+import { HeadingMoveModal } from "./heading-move-modal";
 import { navigateToLine } from "../adapters/navigate-to-line";
 import {
   bindSectionEditor, commitSectionMove, displayedMarkdown, externalMarkdownView, isExternalMarkdownPath,
   markdownSourceLeaf, readBoundMarkdownSource, type SectionEditorBinding,
 } from "../adapters/markdown-source-binding";
-import { createDisplayPlan } from "../application/display-plan";
+import { projectHeadingDisplay } from "../application/display-plan";
+import { createSemanticSnapshot, type SemanticSnapshotProvider } from "../application/semantic-snapshot";
 import { HeadingMapIdentity } from "../application/heading-map-identity";
 import { assessHeadingMove, type HeadingMovePlacement } from "../application/heading-map-reorder";
 import { headingMapCollapsedForRange, type HeadingMapExpandRange } from "../application/heading-map-state";
@@ -45,13 +45,13 @@ import {
   toNumberingOptions,
   type NumberSuiteSettings,
 } from "../config/settings";
-import { parseHeadingSections } from "../application/heading-sections";
 
 export const NUMBER_SUITE_HEADING_MAP_VIEW = "number-suite-heading-map";
 
 export interface HeadingMapViewActions {
   readonly getSettings: () => NumberSuiteSettings;
   readonly getTranslate: () => Translate;
+  readonly getSnapshot?: SemanticSnapshotProvider;
 }
 
 interface PanState {
@@ -68,6 +68,7 @@ interface TouchPoint {
 }
 
 type DropAssessment = "ready" | "unchanged" | "invalid" | "boundary";
+type SiblingDirection = "up" | "down";
 
 interface SectionDrag {
   readonly binding: SectionEditorBinding | null;
@@ -112,7 +113,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
   private scopeId: string | null = null;
   private searchQuery = "";
   private searchMatches: string[] = [];
-  private searchIndex = 0;
+  private searchIndex = -1;
   private layoutDirection: HeadingMapLayoutDirection = "left-to-right";
   private scale = 1;
   private offsetX = 0;
@@ -141,6 +142,12 @@ export class NumberSuiteHeadingMapView extends ItemView {
   private fileLabelEl: HTMLElement | null = null;
   private searchInput: HTMLInputElement | null = null;
   private searchStatusEl: HTMLElement | null = null;
+  private searchNavigation: HTMLElement | null = null;
+  private previousMatchButton: HTMLButtonElement | null = null;
+  private nextMatchButton: HTMLButtonElement | null = null;
+  private siblingActions: HTMLElement | null = null;
+  private moveUpButton: HTMLButtonElement | null = null;
+  private moveDownButton: HTMLButtonElement | null = null;
   private directionButton: HTMLButtonElement | null = null;
   private documentButton: HTMLButtonElement | null = null;
   private subtreeButton: HTMLButtonElement | null = null;
@@ -250,6 +257,12 @@ export class NumberSuiteHeadingMapView extends ItemView {
     this.fileLabelEl = null;
     this.searchInput = null;
     this.searchStatusEl = null;
+    this.searchNavigation = null;
+    this.previousMatchButton = null;
+    this.nextMatchButton = null;
+    this.siblingActions = null;
+    this.moveUpButton = null;
+    this.moveDownButton = null;
     this.directionButton = null;
     this.documentButton = null;
     this.subtreeButton = null;
@@ -328,8 +341,11 @@ export class NumberSuiteHeadingMapView extends ItemView {
       this.rearrangeButton.setAttribute("aria-pressed", String(this.rearranging));
     }
     for (const [button, key] of [
+      [this.previousMatchButton, "headingMap.searchPrevious"],
+      [this.nextMatchButton, "headingMap.searchNext"],
+      [this.moveUpButton, "headingMap.rearrange.up"],
+      [this.moveDownButton, "headingMap.rearrange.down"],
       [this.zoomOutButton, "headingMap.zoomOut"],
-      [this.scaleLabel, "headingMap.actualSize"],
       [this.zoomInButton, "headingMap.zoomIn"],
       [this.fitButton, "headingMap.fit"],
     ] as const) {
@@ -346,13 +362,13 @@ export class NumberSuiteHeadingMapView extends ItemView {
     fileButton.type = "button";
     fileButton.addEventListener("click", () => this.showDocument());
     this.fileLabelEl = fileButton;
-    const search = primary.createEl("input", {
+    const searchGroup = primary.createDiv({ cls: "number-suite-heading-map-search-group" });
+    const search = searchGroup.createEl("input", {
       cls: "number-suite-heading-map-search",
       type: "search",
     });
     search.addEventListener("input", () => {
       this.searchQuery = search.value.trim();
-      this.searchIndex = 0;
       this.searchCollapsed.clear();
       this.render();
     });
@@ -363,7 +379,6 @@ export class NumberSuiteHeadingMapView extends ItemView {
         event.preventDefault();
         search.value = "";
         this.searchQuery = "";
-        this.searchIndex = 0;
         this.searchCollapsed.clear();
         this.render();
         return;
@@ -373,9 +388,19 @@ export class NumberSuiteHeadingMapView extends ItemView {
       this.cycleSearch(event.shiftKey);
     });
     this.searchInput = search;
-    this.searchStatusEl = primary.createSpan({
+    this.searchStatusEl = searchGroup.createSpan({
       cls: "number-suite-heading-map-search-status", attr: { role: "status" },
     });
+    const navigation = searchGroup.createDiv({ cls: "number-suite-heading-map-search-navigation" });
+    this.searchNavigation = navigation;
+    const previous = navigation.createEl("button", { type: "button" });
+    this.previousMatchButton = previous;
+    setIcon(previous, "chevron-up");
+    previous.addEventListener("click", () => this.cycleSearch(true));
+    const next = navigation.createEl("button", { type: "button" });
+    this.nextMatchButton = next;
+    setIcon(next, "chevron-down");
+    next.addEventListener("click", () => this.cycleSearch(false));
 
     const secondary = toolbar.createDiv({ cls: "number-suite-heading-map-toolbar-secondary" });
     this.rearrangeButton = secondary.createEl("button", { cls: "number-suite-heading-map-rearrange" });
@@ -388,12 +413,24 @@ export class NumberSuiteHeadingMapView extends ItemView {
       this.updateToolbarLabels();
       this.render();
     });
+    const siblingActions = secondary.createDiv({ cls: "number-suite-heading-map-sibling-actions" });
+    this.siblingActions = siblingActions;
+    for (const direction of ["up", "down"] as const) {
+      const button = siblingActions.createEl("button", { type: "button" });
+      if (direction === "up") this.moveUpButton = button;
+      else this.moveDownButton = button;
+      setIcon(button, direction === "up" ? "arrow-up" : "arrow-down");
+      button.addEventListener("click", () => {
+        const node = this.selectedHeading();
+        if (node != null) this.moveAmongSiblings(node, direction);
+      });
+    }
     this.reparentButton = secondary.createEl("button", { attr: { type: "button", "aria-haspopup": "dialog" } });
     this.reparentButton.addEventListener("click", () => this.openReparentPicker());
     this.moveStatusEl = toolbar.createDiv({ cls: "number-suite-heading-map-move-status", attr: { role: "status", "aria-live": "polite" } });
     this.setMoveStatus();
     const scope = primary.createDiv({ cls: "number-suite-heading-map-scope" });
-    this.documentButton = scope.createEl("button");
+    this.documentButton = scope.createEl("button", { attr: { "data-map-scope": "document" } });
     this.documentButton.type = "button";
     this.documentButton.addEventListener("click", () => {
       this.showDocument();
@@ -433,7 +470,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
       this.render();
     });
 
-    primary.insertBefore(scope, search);
+    primary.insertBefore(scope, searchGroup);
     const zoom = primary.createDiv({ cls: "number-suite-heading-map-zoom" });
     const zoomOut = zoom.createEl("button");
     zoomOut.type = "button";
@@ -442,7 +479,10 @@ export class NumberSuiteHeadingMapView extends ItemView {
     zoomOut.addEventListener("click", () => this.setScaleAt(this.scale / ZOOM_STEP));
     const reset = zoom.createEl("button", { cls: "number-suite-heading-map-scale" });
     reset.type = "button";
-    reset.addEventListener("click", () => this.setScaleAt(1));
+    reset.addEventListener("click", () => {
+      this.setScaleAt(1);
+      if (this.selectedId != null) this.centerNode(this.selectedId);
+    });
     this.scaleLabel = reset;
     const zoomIn = zoom.createEl("button");
     zoomIn.type = "button";
@@ -460,10 +500,25 @@ export class NumberSuiteHeadingMapView extends ItemView {
 
   private updateToolbarState(): void {
     const external = isExternalMarkdownPath(this.currentFile?.path);
+    const t = this.actions.getTranslate();
+    const adjusting = !external && this.rearranging;
+    const selected = adjusting ? this.selectedHeading() : null;
     if (this.rearrangeButton != null) this.rearrangeButton.hidden = external;
     if (this.reparentButton != null) {
-      this.reparentButton.hidden = external || !this.rearranging || !this.actions.getSettings().allowHeadingLevelDragReparenting;
-      this.reparentButton.disabled = this.selectedId == null || this.selectedId === HEADING_MAP_DOCUMENT_ID || this.lastSource == null;
+      this.reparentButton.hidden = !adjusting || !this.actions.getSettings().allowHeadingLevelDragReparenting;
+      this.reparentButton.disabled = selected == null || this.lastSource == null || this.moving;
+    }
+    if (this.siblingActions != null) this.siblingActions.hidden = !adjusting;
+    if (this.moveUpButton != null && this.moveDownButton != null) {
+      const focused = this.contentEl.ownerDocument.activeElement;
+      const canMove = selected != null && this.lastSource != null && !this.moving;
+      this.moveUpButton.disabled = !canMove || selected.siblingLines.up == null;
+      this.moveDownButton.disabled = !canMove || selected.siblingLines.down == null;
+      if (focused === this.moveUpButton && this.moveUpButton.disabled) {
+        (this.moveDownButton.disabled ? this.rearrangeButton : this.moveDownButton)?.focus();
+      } else if (focused === this.moveDownButton && this.moveDownButton.disabled) {
+        (this.moveUpButton.disabled ? this.rearrangeButton : this.moveUpButton)?.focus();
+      }
     }
     if (this.fileLabelEl != null) {
       this.fileLabelEl.setText(this.currentFile?.basename ?? this.actions.getTranslate()("headingMap.title"));
@@ -480,14 +535,17 @@ export class NumberSuiteHeadingMapView extends ItemView {
       this.subtreeButton.setText(scoped?.title ?? this.actions.getTranslate()("headingMap.scope.subtree"));
       this.subtreeButton.title = scoped?.title ?? "";
     }
-    if (this.scaleLabel != null) this.scaleLabel.setText(`${Math.round(this.scale * 100)}%`);
+    this.updateScaleControl();
+    const searching = this.searchQuery.length > 0;
+    const hasMatches = this.searchMatches.length > 0;
+    if (this.searchNavigation != null) this.searchNavigation.hidden = !searching;
+    if (this.previousMatchButton != null) this.previousMatchButton.disabled = !hasMatches;
+    if (this.nextMatchButton != null) this.nextMatchButton.disabled = !hasMatches;
     if (this.searchStatusEl != null) {
-      const result = this.searchQuery.length === 0
-        ? ""
-        : this.actions.getTranslate()("headingMap.searchResult", {
-          current: Math.min(this.searchIndex + 1, this.searchMatches.length),
-          total: this.searchMatches.length,
-        });
+      const total = this.searchMatches.length;
+      const result = !searching ? "" : !hasMatches ? t("headingMap.searchEmpty")
+        : this.searchIndex < 0 ? t("headingMap.searchMatches", { total })
+          : t("headingMap.searchResult", { current: this.searchIndex + 1, total });
       if (this.searchStatusEl.textContent !== result) this.searchStatusEl.setText(result);
     }
     if (this.directionButton != null) {
@@ -499,6 +557,17 @@ export class NumberSuiteHeadingMapView extends ItemView {
         : "headingMap.direction.vertical");
       this.directionButton.setAttribute("aria-label", label);
       this.directionButton.title = label;
+    }
+  }
+
+  private updateScaleControl(): void {
+    if (this.scaleLabel == null) return;
+    const value = `${Math.round(this.scale * 100)}%`;
+    if (this.scaleLabel.textContent !== value) this.scaleLabel.setText(value);
+    const label = this.actions.getTranslate()(this.selectedId == null ? "headingMap.actualSize" : "headingMap.focusSelection");
+    if (this.scaleLabel.title !== label) {
+      this.scaleLabel.title = label;
+      this.scaleLabel.setAttribute("aria-label", label);
     }
   }
 
@@ -529,7 +598,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     this.scopeId = null;
     this.searchQuery = "";
     this.searchMatches = [];
-    this.searchIndex = 0;
+    this.searchIndex = -1;
     this.lastSource = null;
     this.dragSource = null;
     if (this.searchInput != null) this.searchInput.value = "";
@@ -625,8 +694,8 @@ export class NumberSuiteHeadingMapView extends ItemView {
       }
       const numbering = toNumberingOptions(settings, effective);
       const templateSources = displayTemplateSources(settings);
-      const { atx: headings, sections } = parseHeadingSections(source);
-      const displayPlan = effective.disabled ? [] : createDisplayPlan(headings, {
+      const snapshot = (this.actions.getSnapshot ?? createSemanticSnapshot)(source);
+      const displayPlan = effective.disabled ? [] : projectHeadingDisplay(() => snapshot.numberedHeadings(numbering), {
         showVirtualNumbers: effective.showVirtualNumbers,
         virtualNumberFormat: outlineHeadingFormat(settings),
         concealStoredNumbers: effective.concealStoredNumbers,
@@ -638,8 +707,8 @@ export class NumberSuiteHeadingMapView extends ItemView {
         selections: [],
         composing: false,
       });
-      this.roots = createHeadingMap(sections, {
-        nodeIds: this.identities.update(source, headings),
+      this.roots = createHeadingMap(snapshot.sections, {
+        nodeIds: this.identities.update(source, snapshot.headings),
         headingDisplayPlan: displayPlan,
       });
       if (!this.overviewInitialized) {
@@ -681,7 +750,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     this.selectedId = null;
     this.scopeId = null;
     this.searchMatches = [];
-    this.searchIndex = 0;
+    this.searchIndex = -1;
     this.lastLayout = null;
     this.canvas = null;
     this.sceneHost?.empty();
@@ -716,9 +785,6 @@ export class NumberSuiteHeadingMapView extends ItemView {
       ? [createHeadingMapDocument(this.currentFile.basename, [...this.roots])] : [scoped];
     const { matches, ancestors, ordered } = this.searchState(visibleRoots);
     this.searchMatches = ordered;
-    const selectedSearchIndex = this.selectedId == null ? -1 : ordered.indexOf(this.selectedId);
-    if (selectedSearchIndex >= 0) this.searchIndex = selectedSearchIndex;
-    else if (this.searchIndex >= ordered.length) this.searchIndex = 0;
     const effectiveCollapsed = new Set(
       [...this.collapsed].filter((id) => !ancestors.has(id)),
     );
@@ -749,6 +815,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
         }
       }
     }
+    this.searchIndex = this.selectedId == null ? -1 : ordered.indexOf(this.selectedId);
     const nextAnchor = layout.nodes.find(({ node }) => node.id === this.selectedId);
     if (!this.needsInitialFit && previousAnchor != null && nextAnchor != null) {
       this.offsetX += (previousAnchor.x - nextAnchor.x) * this.scale;
@@ -891,7 +958,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
         void this.navigate(node);
       });
 
-      if (this.rearranging && !documentRoot) {
+      if (this.rearranging && node.level !== 0) {
         const controls = card.createDiv({ cls: "number-suite-heading-map-order-controls" });
         for (const direction of ["up", "down"] as const) {
           const siblingLine = node.siblingLines[direction];
@@ -906,13 +973,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
           button.addEventListener("focus", () => this.revealNode(node.id));
           button.addEventListener("click", (event) => {
             event.stopPropagation();
-            const source = this.lastSource;
-            const file = this.currentFile;
-            if (!this.rearranging || this.moving || source == null || file == null || siblingLine == null
-              || findHeadingMapNode(this.roots, node.id) !== node) return;
-            const placement = direction === "up" ? "before" : "after";
-            this.setSelection(node.id);
-            this.applyMove(this.captureMove(node, source, file), siblingLine, placement);
+            this.moveAmongSiblings(node, direction);
           });
         }
       }
@@ -962,10 +1023,25 @@ export class NumberSuiteHeadingMapView extends ItemView {
     }
   }
 
+  private selectedHeading(): HeadingMapNode | null {
+    if (this.selectedId == null || this.selectedId === HEADING_MAP_DOCUMENT_ID) return null;
+    return findHeadingMapNode(this.roots, this.selectedId) ?? null;
+  }
+
+  private moveAmongSiblings(node: HeadingMapNode, direction: SiblingDirection): void {
+    const source = this.lastSource;
+    const file = this.currentFile;
+    const siblingLine = node.siblingLines[direction];
+    if (!this.rearranging || this.moving || source == null || file == null || siblingLine == null
+      || findHeadingMapNode(this.roots, node.id) !== node) return;
+    this.setSelection(node.id);
+    this.applyMove(this.captureMove(node, source, file), siblingLine, direction === "up" ? "before" : "after");
+  }
+
   private openReparentPicker(): void {
     const file = this.currentFile;
     const source = this.lastSource;
-    const selected = this.selectedId == null ? null : findHeadingMapNode(this.roots, this.selectedId);
+    const selected = this.selectedHeading();
     if (!this.rearranging || !this.actions.getSettings().allowHeadingLevelDragReparenting
       || this.moving || file == null || source == null || selected == null || isExternalMarkdownPath(file.path)) return;
     const targets: HeadingMapNode[] = [];
@@ -978,12 +1054,9 @@ export class NumberSuiteHeadingMapView extends ItemView {
     };
     collect(this.roots);
     const drag = this.captureMove(selected, source, file);
-    const canMove = (target: HeadingMapNode, placement: HeadingMovePlacement): boolean => {
-      const preview = assessHeadingMove(source, selected.line, target.line, placement, true);
-      return preview !== null && preview !== "unchanged";
-    };
     this.reparentModal?.close();
-    this.reparentModal = new HeadingReparentModal(this.app, this.actions.getTranslate(), selected, targets, canMove,
+    this.reparentModal = new HeadingMoveModal(this.app, this.actions.getTranslate(), selected, targets,
+      (target, placement) => assessHeadingMove(source, selected.line, target.line, placement, true),
       (target, placement) => { this.applyMove(drag, target.line, placement, true); });
     this.reparentModal.open();
   }
@@ -1147,19 +1220,19 @@ export class NumberSuiteHeadingMapView extends ItemView {
   }
 
   private cycleSearch(backward: boolean): void {
-    this.searchCollapsed.clear();
-    this.render();
+    if (this.searchCollapsed.size > 0) {
+      this.searchCollapsed.clear();
+      this.render();
+    }
     if (this.searchMatches.length === 0) return;
     const current = this.selectedId == null ? -1 : this.searchMatches.indexOf(this.selectedId);
     const next = current < 0
       ? backward ? this.searchMatches.length - 1 : 0
       : (current + (backward ? -1 : 1) + this.searchMatches.length) % this.searchMatches.length;
-    this.searchIndex = next;
     const id = this.searchMatches[next];
     if (id == null) return;
     this.setSelection(id);
     this.centerNode(id);
-    this.updateToolbarState();
   }
 
   private setExpandRange(range: HeadingMapExpandRange): void {
@@ -1174,6 +1247,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
 
   private setSelection(id: string): void {
     this.selectedId = id;
+    this.searchIndex = this.searchMatches.indexOf(id);
     const cards = this.sceneHost?.querySelectorAll<HTMLElement>("[data-node-id]") ?? [];
     for (const card of cards) {
       card.classList.toggle("is-selected", card.dataset.nodeId === id);
@@ -1244,7 +1318,7 @@ export class NumberSuiteHeadingMapView extends ItemView {
     const layout = this.lastLayout;
     if (host == null || canvas == null || layout == null) return;
     canvas.style.transform = `translate(${this.offsetX}px, ${this.offsetY}px) scale(${this.scale})`;
-    this.updateToolbarState();
+    this.updateScaleControl();
   }
 
   private fitInitialView(): void {
@@ -1486,60 +1560,4 @@ function touchGesture(points: Iterable<TouchPoint>): {
     centerY: (first.y + second.y) / 2,
     distance: Math.hypot(second.x - first.x, second.y - first.y),
   };
-}
-
-
-class HeadingReparentModal extends Modal {
-  constructor(
-    app: App,
-    private readonly t: Translate,
-    private readonly source: HeadingMapNode,
-    private readonly targets: readonly HeadingMapNode[],
-    private readonly canMove: (target: HeadingMapNode, placement: HeadingMovePlacement) => boolean,
-    private readonly move: (target: HeadingMapNode, placement: HeadingMovePlacement) => void,
-  ) {
-    super(app);
-  }
-
-  override onOpen(): void {
-    const t = this.t;
-    applyModalDirection(this.modalEl, t);
-    this.setTitle(t("headingMap.rearrange.chooseParent"));
-    this.contentEl.createEl("p", { text: t("headingMap.rearrange.movingSection", { title: this.headingTitle(this.source) }) });
-    const label = this.contentEl.createEl("label", { cls: "number-suite-heading-reparent-target", text: t("headingMap.rearrange.targetHeading") });
-    const select = label.createEl("select");
-    select.createEl("option", { text: "—", attr: { value: "" } });
-    for (const target of this.targets) {
-      const location = t("preview.line", { line: target.line + 1, level: target.level });
-      select.createEl("option", { text: `${this.headingTitle(target)} · ${location}`, attr: { value: String(target.line) } });
-    }
-    const actions = this.contentEl.createDiv({ cls: "modal-button-container number-suite-heading-reparent-actions" });
-    const cancel = actions.createEl("button", { type: "button", text: t("preview.cancel") });
-    cancel.addEventListener("click", () => this.close());
-    const selectedTarget = () => this.targets.find((target) => String(target.line) === select.value);
-    for (const placement of ["before", "inside", "after"] as const) {
-      const button = actions.createEl("button", { type: "button" });
-      const update = () => {
-        const target = selectedTarget();
-        button.hidden = target == null;
-        button.disabled = target == null || !this.canMove(target, placement);
-        if (target != null) button.setText(t(`headingMap.rearrange.${placement}`, { title: this.headingTitle(target) }));
-      };
-      select.addEventListener("change", update);
-      update();
-      button.addEventListener("click", () => {
-        const target = selectedTarget();
-        if (target == null || button.disabled) return;
-        this.close();
-        this.move(target, placement);
-      });
-    }
-    select.focus();
-  }
-
-  override onClose(): void { this.contentEl.empty(); }
-
-  private headingTitle(node: HeadingMapNode): string {
-    return node.title || this.t("headingMap.untitled");
-  }
 }

@@ -5,7 +5,7 @@ source_language: zh-CN
 translation_of: architecture.zh-CN.md
 translation_status: synced
 status: stable
-last_synced: 2026-12-02
+last_synced: 2026-12-10
 ---
 
 # Number Suite — Architecture
@@ -102,7 +102,7 @@ and unconstrained canvas translation separate.
 <!-- section: interop-api -->
 ## Consumer interoperability API
 
-The complete source snapshot shares physical lines, code/math/link-metadata protection, note containers and table boundaries. Inline math retains exact ranges within its Markdown inline block; escaped, unmatched and whitespace-delimited dollars do not claim prose. Block equations become independent literal blocks before Markdown container/comment interpretation; minus signs, quote-like or comment-like text on the opening or body lines cannot change ownership after the closing delimiter. Equation interiors contribute no captions or references, while their external Equation carrier can bind captions of any semantic type. Legal table data rows with omitted boundary pipes belong to the table before caption interpretation. The shared table scan recognizes short native GFM delimiters and records caption-carrier eligibility separately; semantic protection uses every recognized table, while caption editing retains its existing minimum delimiter width. A snapshot-local title/typed-caption index retains unique and ambiguous targets; references and heading display results use indexed lookup, without mutable cross-file caches.
+The complete source snapshot shares physical lines, code/math/link-metadata protection, note containers and table boundaries. Inline math retains exact ranges within its Markdown inline block; escaped, unmatched and whitespace-delimited dollars do not claim prose. Block equations become independent literal blocks before Markdown container/comment interpretation; minus signs, quote-like or comment-like text on the opening or body lines cannot change ownership after the closing delimiter. Equation interiors contribute no captions or references, while their external Equation carrier can bind captions of any semantic type. Legal table data rows with omitted boundary pipes belong to the table before caption interpretation. The shared table scan recognizes short native GFM delimiters and records caption-carrier eligibility separately; semantic protection uses every recognized table, while caption editing retains its existing minimum delimiter width. A snapshot-local title/typed-caption index retains unique and ambiguous targets; references and heading display results use indexed lookup, within the exact source revision.
 
 Semantic parsing builds one line-to-unique-target-ID index for both reference creation and export; heading display results are also indexed by line. Consumers do not rescan the source or every block owner for each target. The index retains ambiguity from duplicate IDs and multiple IDs on one target, including a duplicate ID beside another unique ID. Existing standalone IDs follow the same zero-or-one-blank-line ownership rule in both consumers. Original case and reference source offsets remain unchanged.
 
@@ -129,6 +129,8 @@ Native GFM rows split on unescaped pipes before inline parsing, including pipes 
 
 <!-- section: display-adapters -->
 ## Display adapters
+
+The plugin shares a bounded set of exact source revisions among the editor, Reading View, native Outline, heading map, and semantic export. Each revision prepares heading and section topology, inline protection, and semantic targets on demand. Heading calculations are reused only for equivalent effective numbering options. Outline and the heading map project titles and pills from the same display plan. The editor still checks headings against CodeMirror syntax and applies its own selection and composition rules. V2 export still uses whole-note caption ordinals.
 
 ## Native Outline and structure editing
 
@@ -244,14 +246,14 @@ explicit user action.
 
 The Reading View DOM ownership maps, caption origins, reversible offsets, and cleanup are isolated in `reading-dom-lifecycle.ts`. The postprocessor still validates source bindings and consumes the shared semantic plan; cleanup never writes Markdown.
 
-Batch settlement uses an App-owned queue keyed by `Symbol.for("number-suite.batch-settlement.v1")`, so a new plugin module cannot read or replace recovery until an earlier owner settles. Disposal checks precede forward file writes and run again inside `Vault.process`; dispatched writes finish, then exact compensation and recovery persistence settle under the same owner. Compensation bypasses the forward-lifecycle guard but retains identity and exact-content checks. A disposed owner emits no new notices.
+The batch command builds the preview and presents typed transaction outcomes. The Obsidian batch execution adapter owns file binding, recovery, Apply, Undo, and compensation. Batch settlement uses an App-owned queue keyed by `Symbol.for("number-suite.batch-settlement.v1")`, so a new plugin module cannot read or replace recovery until an earlier owner settles. Disposal checks precede forward file writes and run again inside `Vault.process`; dispatched writes finish, then exact compensation and recovery persistence settle under the same owner. Compensation bypasses the forward-lifecycle guard but retains identity and exact-content checks. A disposed owner emits no new notices.
 
 Single-note commands and sidebar actions share one immutable transform-plan path and the sidebar preview renderer. The internal preview page holds its original TFile, editor and source snapshot independently of active-note changes. Apply revalidates the exact binding and source; stale previews remain visible with an error and must be rebuilt. Cancel or success returns to Current note. Batch previews retain their wide modal and reuse the same itemized preview component.
 
 <!-- section: persistence -->
 ## Persistence
 
-`data.json` stores schema-versioned settings only. A serialized save coordinator coalesces frequent
+`data.json` stores schema-versioned settings only. Settings controls, the native Outline menu, and commands apply changes to the current settings draft through the same persistence path. The effect of each change determines which views refresh. Outline-only options refresh Outline, and the map reparenting option refreshes the map. A serialized save coordinator coalesces frequent
 updates and exposes pending, failure, and retry state. Loads, saves and the final unload retry reserve their order immediately in an App-level queue keyed by plugin identity. A new instance waits for accepted old-instance saves and the final retry; a closed session rejects new settings and unknown schemas remain read-only. Actual host storage scheduling still requires separate acceptance. The latest batch snapshot is stored separately
 in `recovery.json`; settings reset cannot delete it. Plugin startup constructs a lazy recovery session
 without reading recovery files. The first batch commit boundary or batch-undo request single-flights

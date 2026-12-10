@@ -49,7 +49,7 @@ import {
   NumberSuiteSidebarView,
 } from "../ui/sidebar-view";
 import { NumberSuiteSettingTab } from "./settings-tab";
-import type { SettingsImpact } from "./settings-impact";
+import { settingsImpact } from "./settings-impact";
 import {
   createNumberSuiteInteropApiV2,
   type NumberSuiteInteropApiV2,
@@ -59,6 +59,7 @@ import { SemanticTooltipController } from "../ui/semantic-tooltip";
 import { NativeOutlineEnhancer } from "../integration/native-outline";
 import { clearNoteControlSessions } from "../ui/note-control-modal";
 import { registerReadingViewRefresh } from "../reading/refresh-reading-views";
+import { RecentSemanticSnapshots } from "../application/semantic-snapshot";
 
 export default class NumberSuitePlugin extends Plugin {
   override settings: NumberSuiteSettings = cloneSettings(DEFAULT_SETTINGS);
@@ -75,7 +76,9 @@ export default class NumberSuitePlugin extends Plugin {
     key: Parameters<Translate>[0];
   }>> = [];
   private ribbonEl: HTMLElement | null = null;
-  private readonly interopApi = createNumberSuiteInteropApiV2(() => this.settings);
+  private readonly snapshots = new RecentSemanticSnapshots();
+  private readonly getSnapshot = (source: string) => this.snapshots.get(source);
+  private readonly interopApi = createNumberSuiteInteropApiV2(() => this.settings, this.getSnapshot);
 
   getInteropApi(): NumberSuiteInteropApiV2 {
     return this.interopApi;
@@ -95,9 +98,10 @@ export default class NumberSuitePlugin extends Plugin {
     this.displayController = new HeadingDisplayController(
       () => this.settings,
       (link, path) => this.app.metadataCache.getFirstLinkpathDest(link, path)?.path === path,
+      this.getSnapshot,
     );
     this.registerEditorExtension(this.displayController.createExtension());
-    this.readingProcessor = new HeadingReadingProcessor(this.app, () => this.settings);
+    this.readingProcessor = new HeadingReadingProcessor(this.app, () => this.settings, this.getSnapshot);
     this.registerMarkdownPostProcessor((element, context) => this.readingProcessor?.process(element, context));
     registerReadingViewRefresh(this);
     this.registerEvent(this.app.vault.on("delete", (file) => this.readingProcessor?.forget(file.path)));
@@ -132,6 +136,7 @@ export default class NumberSuitePlugin extends Plugin {
     this.registerView(NUMBER_SUITE_HEADING_MAP_VIEW, (leaf) => new NumberSuiteHeadingMapView(leaf, {
       getSettings: () => this.settings,
       getTranslate: () => this.translate(),
+      getSnapshot: this.getSnapshot,
     }));
     this.addSettingTab(new NumberSuiteSettingTab(this.app, this));
     this.nativeOutline = new NativeOutlineEnhancer(
@@ -139,7 +144,8 @@ export default class NumberSuitePlugin extends Plugin {
       (path) => void this.openHeadingMap(path, null, true),
       () => this.translate()("command.headingMap.open"),
       (key: string) => this.translate()(key as Parameters<Translate>[0]),
-      (settings) => this.saveSettings(settings, "display"),
+      (property) => this.updateSettings((next) => { next[property] = !next[property]; }),
+      this.getSnapshot,
     );
     this.nativeOutline.start();
     this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor, info) => {
@@ -175,37 +181,36 @@ export default class NumberSuitePlugin extends Plugin {
       console.error("Number Suite: failed to flush settings", error);
     });
     this.readingProcessor?.dispose();
+    this.snapshots.clear();
     this.cleanupReadingDom();
     this.clearAppearance();
     clearNoteControlSessions(this.app);
     this.tooltipController = null;
   }
 
-  scheduleSettings(settings: NumberSuiteSettings, impact: SettingsImpact = "all"): void {
-    if (this.settingsPersistence == null) {
-      throw new Error("Settings persistence is unavailable.");
-    }
-    this.settingsPersistence.assertWritable();
-    const previousLanguage = this.settings.language;
-    this.settings = sanitizeSettings(settings);
-    if (previousLanguage !== this.settings.language) this.refreshLocalizedChrome();
-    this.applySettingsImpact(impact);
-    this.settingsPersistence.schedule(this.settings);
-  }
+  async updateSettings<T>(
+    update: (draft: NumberSuiteSettings) => T,
+    persistence: "immediate" | "scheduled" = "immediate",
+  ): Promise<T> {
+    const session = this.settingsPersistence;
+    if (session == null) throw new Error("Settings persistence is unavailable.");
+    session.assertWritable();
+    const previous = this.settings;
+    const draft = cloneSettings(previous);
+    const result = update(draft);
+    const next = sanitizeSettings(draft);
+    const impact = settingsImpact(previous, next);
+    this.settings = next;
 
-  async saveSettings(
-    settings: NumberSuiteSettings = this.settings,
-    impact: SettingsImpact = "all",
-  ): Promise<void> {
-    if (this.settingsPersistence == null) {
-      throw new Error("Settings persistence is unavailable.");
+    let saving: Promise<void> | undefined;
+    if (persistence === "scheduled") session.schedule(next);
+    else saving = session.save(next);
+    try {
+      this.applySettingsImpact(impact);
+    } finally {
+      await saving;
     }
-    this.settingsPersistence.assertWritable();
-    const previousLanguage = this.settings.language;
-    this.settings = sanitizeSettings(settings);
-    if (previousLanguage !== this.settings.language) this.refreshLocalizedChrome();
-    this.applySettingsImpact(impact);
-    await this.settingsPersistence.save(this.settings);
+    return result;
   }
 
   settingsSaveStatus(): SettingsSaveStatus {
@@ -244,7 +249,6 @@ export default class NumberSuitePlugin extends Plugin {
     }
     this.ribbonEl?.setAttribute("aria-label", t("panel.ribbon"));
     this.ribbonEl?.setAttribute("title", t("panel.ribbon"));
-    this.nativeOutline?.refresh(); // Update the native Outline map entry label.
   }
 
   private registerCommands(): void {
@@ -404,12 +408,7 @@ export default class NumberSuitePlugin extends Plugin {
   }
 
   private refreshDisplay(): void {
-    this.tooltipController?.refresh();
-    this.nativeOutline?.refresh();
-    this.readingProcessor?.invalidate();
-    this.displayController?.refreshAll();
-    this.rerenderReadingViews();
-    this.refreshSidebarViews();
+    this.applySettingsImpact(new Set(["tooltip", "outline", "reading", "editor", "currentNote", "map"]));
   }
 
   private runCurrent(operation: TransformOperation, path?: string): void {
@@ -425,12 +424,13 @@ export default class NumberSuitePlugin extends Plugin {
   }
 
   private async updateDisplayPreference(mode: DisplayPreferenceAction): Promise<void> {
-    const next = cloneSettings(this.settings);
-    const update = updateDisplayPreferences(next, mode);
-    next.showVirtualNumbers = update.showVirtualNumbers;
-    next.concealStoredNumbers = update.concealStoredNumbers;
-    await this.saveSettings(next, "display");
-    new Notice(this.translate()(update.noticeKey));
+    const noticeKey = await this.updateSettings((next) => {
+      const update = updateDisplayPreferences(next, mode);
+      next.showVirtualNumbers = update.showVirtualNumbers;
+      next.concealStoredNumbers = update.concealStoredNumbers;
+      return update.noticeKey;
+    });
+    new Notice(this.translate()(noticeKey));
   }
 
   private rerenderReadingViews(): void {
@@ -441,20 +441,23 @@ export default class NumberSuitePlugin extends Plugin {
     });
   }
 
-  private applySettingsImpact(impact: SettingsImpact): void {
-    if (impact === "appearance" || impact === "all") this.applyAppearance();
-    if (impact === "display" || impact === "all") {
-      this.refreshDisplay();
+  private applySettingsImpact(impact: ReturnType<typeof settingsImpact>): void {
+    if (impact.has("chrome")) this.refreshLocalizedChrome();
+    if (impact.has("appearance")) this.applyAppearance();
+    if (impact.has("tooltip") || impact.has("reading")) this.tooltipController?.refresh();
+    if (impact.has("outline")) this.nativeOutline?.refresh();
+    if (impact.has("reading")) this.readingProcessor?.invalidate();
+    if (impact.has("editor")) this.displayController?.refreshAll();
+    if (impact.has("reading")) this.rerenderReadingViews();
+    if (impact.has("currentNote")) {
+      for (const leaf of this.app.workspace.getLeavesOfType(NUMBER_SUITE_SIDEBAR_VIEW)) {
+        if (leaf.view instanceof NumberSuiteSidebarView) leaf.view.refresh();
+      }
     }
-    if (impact !== "display" && impact !== "all") this.refreshSidebarViews();
-  }
-
-  private refreshSidebarViews(): void {
-    for (const leaf of this.app.workspace.getLeavesOfType(NUMBER_SUITE_SIDEBAR_VIEW)) {
-      if (leaf.view instanceof NumberSuiteSidebarView) leaf.view.refresh();
-    }
-    for (const leaf of this.app.workspace.getLeavesOfType(NUMBER_SUITE_HEADING_MAP_VIEW)) {
-      if (leaf.view instanceof NumberSuiteHeadingMapView) leaf.view.refresh();
+    if (impact.has("map")) {
+      for (const leaf of this.app.workspace.getLeavesOfType(NUMBER_SUITE_HEADING_MAP_VIEW)) {
+        if (leaf.view instanceof NumberSuiteHeadingMapView) leaf.view.refresh();
+      }
     }
   }
 
