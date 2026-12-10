@@ -6,7 +6,7 @@ All notable changes to Number Suite are documented here.
 
 - Navigate heading-map search results with Previous and Next. Matching cards have dashed borders, and screen readers announce which heading is selected. Tap the zoom percentage to bring the selection back to 100% at the center of the map.
 - Use the toolbar to move the selected section up or down. Search for a destination in Move section, see why a position is unavailable, and preview the new heading level before applying.
-- Keep heading-map controls usable in narrow panes. Share heading analysis across views and refresh only the views affected by a settings change.
+- Keep heading-map controls reachable in narrow or short panes. A short pane scrolls the toolbar and keeps the map visible. Share heading analysis across views and refresh only the views affected by a settings change.
 - Use a dedicated execution path for batch writes, Undo, and recovery. A conflicting edit is preserved so you can resolve it and retry Undo.
 - Keep optional same-note Wiki heading numbers visible when a literal `!` or `@` before the link is escaped. Continue treating unescaped embeds and stable references separately.
 

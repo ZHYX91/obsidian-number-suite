@@ -118,7 +118,7 @@ try {
     * { box-sizing: border-box } body { font: 16px system-ui }
     button { height: 30px; white-space: nowrap; font: inherit }
     input { height: 34px; font: inherit }
-  </style><main class="number-suite-heading-map-toolbar">
+  </style><section class="number-suite-heading-map-view"><main class="number-suite-heading-map-toolbar">
     <div class="number-suite-heading-map-toolbar-primary">
       <button class="number-suite-heading-map-file">A long document name in a narrow pane</button>
       <div class="number-suite-heading-map-scope">
@@ -138,9 +138,14 @@ try {
       <button>Finish adjusting</button>
       <div class="number-suite-heading-map-sibling-actions"><button>↑</button><button>↓</button></div>
       <button>Move section</button>
-      <details class="number-suite-heading-map-options"><summary>View options</summary></details>
+      <details class="number-suite-heading-map-options"><summary>View options</summary>
+        <div class="number-suite-heading-map-options-body">
+          <select aria-label="Expand range"><option>Expand to three levels</option></select>
+          <button class="number-suite-heading-map-direction">Layout direction</button>
+        </div>
+      </details>
     </div>
-  </main>`;
+  </main><div class="number-suite-heading-map-viewport"></div></section>`;
   for (const hasTouch of [false, true]) {
     const graphPage = await browser.newPage({ viewport: { width: 1024, height: 800 }, hasTouch });
     try {
@@ -166,6 +171,44 @@ try {
           assert.ok(measurement.contained && measurement.inputWidth >= 112, `Graph toolbar at ${width}px ${direction} must fit: ${JSON.stringify(measurement)}`);
           if (hasTouch) assert.ok(measurement.minWidth >= 44 && measurement.minHeight >= 44, "Graph toolbar touch targets must be 44px");
         }
+      }
+      const pane = graphPage.locator(".number-suite-heading-map-view");
+      const toolbar = graphPage.locator("main");
+      await pane.evaluate((element) => {
+        element.style.width = "320px";
+        element.style.height = "260px";
+        element.querySelector("main").style.removeProperty("width");
+      });
+      for (const direction of ["ltr", "rtl"]) {
+        await toolbar.evaluate((element, dir) => { element.dir = dir; element.scrollTop = 0; }, direction);
+        const moveSection = graphPage.getByRole("button", { name: "Move section", exact: true });
+        await moveSection.focus();
+        const initial = await toolbar.evaluate((element) => {
+          const control = document.activeElement.getBoundingClientRect();
+          const bounds = element.getBoundingClientRect();
+          return {
+            focusedBelowFold: element.scrollTop > 0,
+            fullyVisible: control.top >= bounds.top - 1 && control.bottom <= bounds.bottom + 1,
+          };
+        });
+        if (hasTouch) assert.ok(initial.focusedBelowFold, "The short touch toolbar must scroll to reveal Move section");
+        assert.ok(initial.fullyVisible, `Move section must stay reachable in a short ${direction} pane`);
+        const options = graphPage.locator("summary");
+        await options.press("Enter");
+        const directionButton = graphPage.getByRole("button", { name: "Layout direction", exact: true });
+        await directionButton.focus();
+        const expanded = await pane.evaluate((element) => {
+          const control = document.activeElement.getBoundingClientRect();
+          const toolbarBounds = element.querySelector("main").getBoundingClientRect();
+          const viewport = element.querySelector(".number-suite-heading-map-viewport").getBoundingClientRect();
+          const isReachable = control.top >= toolbarBounds.top - 1 && control.bottom <= toolbarBounds.bottom + 1
+            && document.activeElement.contains(document.elementFromPoint(control.x + control.width / 2, control.y + control.height / 2));
+          return { canvasHeight: viewport.height, isReachable, targetHeight: control.height, scrollTop: element.scrollTop };
+        });
+        assert.ok(expanded.canvasHeight >= 100 && expanded.isReachable && expanded.scrollTop === 0,
+          `Short graph must reserve canvas space and scroll within the toolbar in ${direction}: ${JSON.stringify(expanded)}`);
+        if (hasTouch) assert.ok(expanded.targetHeight >= 44, "Expanded graph options keep touch targets at 44px");
+        await options.press("Enter");
       }
     } finally { await graphPage.close(); }
   }

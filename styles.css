@@ -1393,6 +1393,9 @@
   background: var(--background-primary);
   border-block-end: 1px solid var(--background-modifier-border);
   flex: 0 0 auto;
+  max-block-size: 60%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   position: relative;
   z-index: 10;
 }
@@ -1707,10 +1710,15 @@
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
 }
-.number-suite-heading-map-options { position: relative; }
+.number-suite-heading-map-options {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.number-suite-heading-map-options[open] { flex: 1 1 100%; }
 .number-suite-heading-map-options > summary {
   cursor: pointer;
   font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
   padding: 5px 8px;
 }
 .number-suite-heading-map-options-body {
@@ -1718,16 +1726,14 @@
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
-  box-shadow: var(--shadow-s);
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-block-start: 4px;
   padding: 8px;
-  position: absolute;
-  inset-inline-end: 0;
-  z-index: 5;
 }
+.number-suite-heading-map-options-body > select { max-inline-size: 100%; }
 
-/* Anchor the disclosure to the pane when a translated menu is wider than its trigger. */
 @container number-suite-map-toolbar (max-width: 40rem) {
   .number-suite-heading-map-toolbar-primary {
     display: grid;
@@ -1741,15 +1747,6 @@
   .number-suite-heading-map-scope button { max-inline-size: 36cqi; }
   .number-suite-heading-map-search-group { align-self: start; }
   .number-suite-heading-map-zoom { align-self: start; }
-  .number-suite-heading-map-options { position: static; }
-  .number-suite-heading-map-options-body {
-    box-sizing: border-box;
-    flex-wrap: wrap;
-    inset-inline-end: 4px;
-    max-inline-size: calc(100% - 8px);
-    inline-size: max-content;
-  }
-  .number-suite-heading-map-options-body > select { max-inline-size: 100%; }
 }
 
 @container number-suite-map-toolbar (max-width: 25rem) {
