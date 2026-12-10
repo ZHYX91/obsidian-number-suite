@@ -824,6 +824,18 @@ describe("BatchController apply", () => {
     expect(test.persistedSnapshots[0]).not.toBe(test.persistedSnapshots[1]);
   });
 
+  it("detects a file change while saving the applied recovery record", async () => {
+    const test = harness({ "a.md": "before-a" });
+    test.setPersistenceHook((next) => {
+      if (next?.status === "applied") test.contents.set("a.md", "user edit");
+    });
+    await applyPreview(test.controller, previewDocument("before-a", "after-a"));
+
+    expect(test.contents.get("a.md")).toBe("user edit");
+    expect(test.getStored()).toMatchObject({ status: "pending", files: [{ path: "a.md", before: "before-a" }] });
+    expect((Notice as unknown as { readonly messages: string[] }).messages).not.toContain("notice.batchApplied");
+  });
+
   it("restores the previous recovery snapshot after a failed batch rolls back cleanly", async () => {
     const previous = await snapshot({ "old.md": "old-after" });
     const test = harness({ "a.md": "before-a", "b.md": "before-b" }, previous);
@@ -986,6 +998,45 @@ describe("BatchController apply", () => {
     );
     await test.controller.undo(createTranslator("en"));
     expect(test.contents.get("b.md")).toBe("before-b");
+    expect(test.getStored()).toBeNull();
+  });
+
+  it("reopens recovery if a later rollback read misses a change to an earlier verified file", async () => {
+    const test = harness({ "a.md": "before-a", "b.md": "before-b", "c.md": "before-c" });
+    test.setProcessHook((_path, call) => { if (call === 3) throw new Error("forward failure"); });
+    test.setReadHook((file) => {
+      if (test.processCalls() === 5 && file.path === "b.md") test.contents.set("a.md", "after-a");
+    });
+    await applyPreviews(test.controller, [
+      previewDocument("before-a", "after-a", "a.md"),
+      previewDocument("before-b", "after-b", "b.md"),
+      previewDocument("before-c", "after-c", "c.md"),
+    ], createTranslator("en"));
+
+    expect([...test.contents]).toEqual([["a.md", "after-a"], ["b.md", "before-b"], ["c.md", "before-c"]]);
+    expect(test.getStored()).toMatchObject({ status: "pending",
+      files: [{ path: "a.md", before: "before-a" }, { path: "b.md", before: "before-b" }] });
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain(
+      createTranslator("en")("notice.batchRollbackIncomplete", { restored: 1, failed: 0, uncertain: 1, files: "a.md" }),
+    );
+    test.setReadHook(null);
+    await test.controller.undo(createTranslator("en"));
+    expect(test.contents.get("a.md")).toBe("before-a");
+    expect(test.getStored()).toBeNull();
+  });
+
+  it("retains Undo when the numbered bytes return while clearing recovery", async () => {
+    const recovery = await snapshot({ "a.md": "after-a" });
+    const test = harness({ "a.md": "after-a" }, recovery);
+    test.setPersistenceHook((next) => { if (next === null) test.contents.set("a.md", "after-a"); });
+    await test.controller.undo((key) => key);
+
+    expect(test.contents.get("a.md")).toBe("after-a");
+    expect(test.getStored()).toBe(recovery);
+    expect((Notice as unknown as { readonly messages: string[] }).messages).toContain("notice.undoConflict");
+    test.setPersistenceHook(null);
+    await test.controller.undo((key) => key);
+    expect(test.contents.get("a.md")).toBe("before:a.md");
     expect(test.getStored()).toBeNull();
   });
 

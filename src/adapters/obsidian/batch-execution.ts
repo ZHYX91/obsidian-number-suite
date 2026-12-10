@@ -1,4 +1,4 @@
-import { TFile, type App } from "obsidian";
+import { TFile, type App, type TAbstractFile } from "obsidian";
 
 import { ContentConflictError } from "../../application/conditional-replace";
 import { InvalidBatchRecoveryError } from "../../application/recovery-session";
@@ -210,18 +210,19 @@ export class BatchExecution {
       await this.verifyCompletedWrites(files);
       this.assertActive();
       await this.persistence.setLastBatch(appliedSnapshot);
+      await this.verifyCompletedWrites(files, false);
       return { status: "applied", count: modified.length };
     } catch (error) {
       console.error("Number Suite batch failed", error);
-      const rollback = await this.rollbackBoundExactly(modified, "apply");
-      const unresolved = new Set(rollback.filter((result) => result.status !== "restored").map(({ path }) => path));
-      const recovery = unresolved.size === 0 ? previousSnapshot : {
-        ...pendingSnapshot,
-        files: pendingSnapshot.files.filter(({ path }) => unresolved.has(path)),
+      const recoveryFor = (rollback: readonly BatchRollbackResult[], retainAll: boolean): LastBatchSnapshot | null => {
+        const unresolved = new Set(rollback.filter((result) => retainAll || result.status !== "restored").map(({ path }) => path));
+        if (unresolved.size === 0) return previousSnapshot;
+        const recovery = { ...pendingSnapshot, files: pendingSnapshot.files.filter(({ path }) => unresolved.has(path)) };
+        this.recoveryBindings.set(recovery, recoveryBindings);
+        return recovery;
       };
-      if (recovery != null && unresolved.size > 0) this.recoveryBindings.set(recovery, recoveryBindings);
-      const recoverySaved = await this.retainRecovery(recovery);
-      return { status: "write-failed", conflict: isBatchConflict(error), rollback, recoverySaved };
+      const settled = await this.compensateAndSettle(modified, "apply", recoveryFor);
+      return { status: "write-failed", conflict: isBatchConflict(error), ...settled };
     }
   }
 
@@ -265,15 +266,15 @@ export class BatchExecution {
       await this.verifyCompletedWrites(verified);
       this.assertActive();
       await this.persistence.setLastBatch(null);
+      await this.verifyCompletedWrites(verified, false);
       return { status: "undone", count: restored.length };
     } catch (error) {
       console.error("Number Suite batch restore failed", error);
-      const rollback = await this.rollbackBoundExactly(restored, "undo");
       // An incomplete compensation must retain all original targets so the
       // user can finish undoing the original batch.
-      const recoverySaved = await this.retainRecovery(rollback.every((result) => result.status === "restored")
-        ? snapshot : undoPending);
-      return { status: "write-failed", conflict: isBatchConflict(error), rollback, recoverySaved };
+      const settled = await this.compensateAndSettle(restored, "undo", (rollback, retainAll) =>
+        !retainAll && rollback.every((result) => result.status === "restored") ? snapshot : undoPending);
+      return { status: "write-failed", conflict: isBatchConflict(error), ...settled };
     }
   }
 
@@ -343,23 +344,58 @@ export class BatchExecution {
     }
   }
 
-  private async verifyCompletedWrites(files: readonly BoundBatchFile[]): Promise<void> {
-    for (const item of files) {
-      this.assertActive();
-      if (!batchFileIsCurrent(this.app, item.file, item.path)
-        || await this.app.vault.read(item.file) !== item.after) throw new BatchChangedError();
-    }
-    if (!this.bindingsAreCurrent(files)) throw new BatchChangedError();
+  private async verifyCompletedWrites(files: readonly BoundBatchFile[], requireActive = true): Promise<void> {
+    const errors = await this.verifyBoundFiles(files, "after", requireActive);
+    if (errors.size > 0) throw errors.values().next().value;
+  }
 
+  private async verifyBoundFiles(
+    files: readonly BoundBatchFile[],
+    side: "before" | "after",
+    requireActive = false,
+  ): Promise<ReadonlyMap<string, unknown>> {
+    const errors = new Map<string, unknown>();
+    if (files.length === 0) return errors;
+    const vault = this.app.vault;
     const filesByPath = byPath(files);
-    for (const view of openBatchMarkdownViews(this.app)) {
-      const item = filesByPath.get(view.file?.path ?? "");
-      if (item == null) continue;
-      const current = displayedMarkdown(view);
-      // Obsidian may still be propagating the exact write to another pane.
-      if (view.file !== item.file || (current !== item.before && current !== item.after)) {
-        throw new BatchChangedError();
+    const pathsByFile = new Map<TAbstractFile, string>(files.map(({ file, path }) => [file, path]));
+    const recordChange = (file: TAbstractFile): void => {
+      const originalPath = pathsByFile.get(file);
+      if (originalPath != null) errors.set(originalPath, new BatchChangedError());
+      if (filesByPath.has(file.path)) errors.set(file.path, new BatchChangedError());
+    };
+    // Observe the full readback window so a later read cannot silently
+    // invalidate the result for a file read earlier in the same group.
+    const events = typeof vault.on !== "function" || typeof vault.offref !== "function" ? [] : [
+      vault.on("modify", recordChange), vault.on("rename", recordChange), vault.on("delete", recordChange),
+    ];
+    try {
+      for (const item of files) {
+        if (requireActive) this.assertActive();
+        try {
+          if (!batchFileIsCurrent(this.app, item.file, item.path) || await vault.read(item.file) !== item[side]) {
+            errors.set(item.path, new BatchChangedError());
+          }
+        } catch (error) {
+          errors.set(item.path, error);
+        }
       }
+      if (requireActive) this.assertActive();
+      for (const item of files) {
+        if (!batchFileIsCurrent(this.app, item.file, item.path)) errors.set(item.path, new BatchChangedError());
+      }
+      for (const view of openBatchMarkdownViews(this.app)) {
+        const item = filesByPath.get(view.file?.path ?? "");
+        if (item == null) continue;
+        const current = displayedMarkdown(view);
+        // Obsidian may still be propagating the exact write to another pane.
+        if (view.file !== item.file || (current !== item.before && current !== item.after)) {
+          errors.set(item.path, new BatchChangedError());
+        }
+      }
+      return errors;
+    } finally {
+      for (const event of events) vault.offref(event);
     }
   }
 
@@ -410,10 +446,11 @@ export class BatchExecution {
     }
   }
 
-  private async rollbackBoundExactly(
+  private async compensateAndSettle(
     replacements: readonly BoundBatchFile[],
     mode: "apply" | "undo",
-  ): Promise<readonly BatchRollbackResult[]> {
+    recoveryFor: (results: readonly BatchRollbackResult[], retainAll: boolean) => LastBatchSnapshot | null,
+  ): Promise<Pick<BatchWriteFailure, "rollback" | "recoverySaved">> {
     const reversed = [...replacements].reverse();
     const failures = new Map<string, BatchRollbackResult>();
     for (const item of reversed) {
@@ -427,30 +464,27 @@ export class BatchExecution {
         });
       }
     }
-    // Verify after all compensation writes. A host save or sync during a later
-    // write can change a file that an earlier callback appeared to restore.
-    const results: BatchRollbackResult[] = [];
-    for (const item of reversed) {
-      const failure = failures.get(item.path);
-      if (failure != null) {
-        results.push(failure);
-        continue;
-      }
-      try {
-        if (!batchFileIsCurrent(this.app, item.file, item.path)
-          || await this.app.vault.read(item.file) !== item.before
-          || !batchFileIsCurrent(this.app, item.file, item.path)
-          || !this.openMarkdownViewsCompatible(item, item.after, item.before)) throw new BatchChangedError();
-        results.push({ path: item.path, status: "restored" });
-      } catch (error) {
-        results.push({ path: item.path, status: "uncertain", error });
-      }
+    const collectRollback = (): BatchRollbackResult[] => reversed.map(({ path }) =>
+      failures.get(path) ?? { path, status: "restored" });
+    const verify = async (): Promise<boolean> => {
+      const candidates = replacements.filter(({ path }) => !failures.has(path));
+      const errors = await this.verifyBoundFiles(candidates, "before");
+      for (const [path, error] of errors) failures.set(path, { path, status: "uncertain", error });
+      return errors.size === 0;
+    };
+    await verify();
+    let recoverySaved = await this.retainRecovery(recoveryFor(collectRollback(), false));
+    // A save or sync can land while recovery metadata is being cleared or
+    // narrowed. Reopen recovery for all touched files if that happens.
+    if (recoverySaved && !await verify()) {
+      recoverySaved = await this.retainRecovery(recoveryFor(collectRollback(), true));
     }
-    for (const result of results) {
+    const rollback = collectRollback();
+    for (const result of rollback) {
       if (result.status !== "restored") {
         console.error(mode === "apply" ? "Number Suite batch rollback failed" : "Number Suite restore rollback failed", result.error);
       }
     }
-    return results;
+    return { rollback, recoverySaved };
   }
 }

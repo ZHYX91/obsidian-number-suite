@@ -101,6 +101,12 @@ const TOUCH_INPUT_QUERY = "(any-pointer: coarse)";
 const TOUCH_REORDER_THRESHOLD = 8;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+function revealOffset(start: number, end: number, visibleStart: number, visibleEnd: number): number {
+  if (end - start > visibleEnd - visibleStart) return (visibleStart + visibleEnd - start - end) / 2;
+  if (start < visibleStart) return visibleStart - start;
+  return Math.min(0, visibleEnd - end);
+}
+
 export class NumberSuiteHeadingMapView extends ItemView {
   private currentFile: TFile | null = null;
   private pinnedToEntry = false;
@@ -280,13 +286,23 @@ export class NumberSuiteHeadingMapView extends ItemView {
   }
 
   override onResize(): void {
-    const active = this.canvas?.ownerDocument.activeElement?.closest<HTMLButtonElement>("[data-map-action]");
-    const focusedControl = active != null && this.canvas?.contains(active) ? active : null;
+    const active = this.contentEl.ownerDocument.activeElement?.closest<HTMLElement>("button, input, summary, select");
+    const focusedControl = active != null && this.contentEl.contains(active) ? active : null;
     if (!this.needsInitialFit && focusedControl == null) return;
     this.requestFrame(() => {
       this.fitInitialView();
-      if (focusedControl != null && this.canvas?.contains(focusedControl)
-        && focusedControl.ownerDocument.activeElement === focusedControl) this.revealControl(focusedControl);
+      if (focusedControl == null || !this.contentEl.contains(focusedControl)
+        || focusedControl.ownerDocument.activeElement !== focusedControl) return;
+      if (this.canvas?.contains(focusedControl)) {
+        this.revealControl(focusedControl);
+        return;
+      }
+      const toolbar = focusedControl.closest<HTMLElement>(".number-suite-heading-map-toolbar");
+      if (toolbar == null) return;
+      const visible = toolbar.getBoundingClientRect();
+      if (visible.height === 0) return;
+      const bounds = focusedControl.getBoundingClientRect();
+      toolbar.scrollTop -= revealOffset(bounds.top, bounds.bottom, visible.top, visible.bottom);
     });
   }
 
@@ -1301,13 +1317,8 @@ export class NumberSuiteHeadingMapView extends ItemView {
     const visible = viewport.getBoundingClientRect();
     if (visible.width === 0 || visible.height === 0) return;
     const bounds = control.getBoundingClientRect();
-    const reveal = (start: number, end: number, visibleStart: number, visibleEnd: number): number => {
-      if (end - start > visibleEnd - visibleStart) return (visibleStart + visibleEnd - start - end) / 2;
-      if (start < visibleStart) return visibleStart - start;
-      return Math.min(0, visibleEnd - end);
-    };
-    const x = reveal(bounds.left, bounds.right, visible.left, visible.right);
-    const y = reveal(bounds.top, bounds.bottom, visible.top, visible.bottom);
+    const x = revealOffset(bounds.left, bounds.right, visible.left, visible.right);
+    const y = revealOffset(bounds.top, bounds.bottom, visible.top, visible.bottom);
     if (x === 0 && y === 0) return;
     this.offsetX += x;
     this.offsetY += y;

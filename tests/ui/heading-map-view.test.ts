@@ -993,6 +993,28 @@ describe("heading map interactions", () => {
     expect(control.getBoundingClientRect().bottom).toBe(visible.bottom);
   });
 
+  it("scrolls the toolbar to keep the already focused action visible after resize", async () => {
+    const view = await openMap("# A\n# B", { ...DEFAULT_SETTINGS, allowHeadingLevelDragReparenting: true });
+    vi.useFakeTimers();
+    document.body.append(view.contentEl);
+    onTestFinished(() => view.contentEl.remove());
+    const subject = view as unknown as Subject;
+    view.contentEl.querySelector<HTMLButtonElement>(".number-suite-heading-map-rearrange")!.click();
+    view.contentEl.querySelector<HTMLButtonElement>(".number-suite-heading-map-card:not(.is-document) [data-map-action=body]")!.click();
+    const move = subject.reparentButton;
+    const toolbar = move.closest<HTMLElement>(".number-suite-heading-map-toolbar")!;
+    move.focus();
+    toolbar.getBoundingClientRect = () => new DOMRect(8, 8, 320, 82);
+    move.getBoundingClientRect = () => new DOMRect(8, 250 - toolbar.scrollTop, 100, 44);
+
+    subject.onResize();
+    vi.advanceTimersByTime(20);
+
+    expect(document.activeElement).toBe(move);
+    expect(toolbar.scrollTop).toBe(204);
+    expect(move.getBoundingClientRect().bottom).toBe(90);
+  });
+
   it("retains the same card control across refreshes without stealing focus from the search field", async () => {
     const view = await openMap("# Root\n## A");
     document.body.append(view.contentEl);
