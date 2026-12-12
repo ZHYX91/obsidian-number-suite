@@ -15,7 +15,7 @@ Number Suite 可在 Obsidian 的標題、題註、參照、註腳與尾註旁顯
 2. 手動安裝時，從同一個 [GitHub Release](https://github.com/ZHYX91/obsidian-number-suite/releases) 下載版本 ZIP，解壓後將 `number-suite` 資料夾放進 `.obsidian/plugins/`。也可以把同一版本的 `main.js`、`manifest.json` 和 `styles.css` 放進 `.obsidian/plugins/number-suite/`。
 3. 重新載入 Obsidian 並啟用外掛。請勿混用不同版本的檔案。
 
-**手動升級：** 在現有外掛資料夾中，僅以同一版本的 `main.js`、`manifest.json` 和 `styles.css` 替換對應檔案。保留 `data.json`，以保留設定。若有 `recovery.json` 或 `recovery.pending.json`，也請保留；這些檔案儲存批次處理的復原／還原資料，升級時不要覆寫或刪除。
+**手動升級：** 在現有外掛資料夾中，僅以同一版本的 `main.js`、`manifest.json` 和 `styles.css` 替換對應檔案。保留 `data.json`，以保留設定。若有 `recovery.json`、`recovery.pending.json` 或 `recovery.initial.json`，也請保留；這些檔案儲存批次處理的復原／還原資料，升級時不要覆寫或刪除。
 
 <!-- section: quick-start -->
 ## 快速上手
@@ -26,7 +26,7 @@ Number Suite 可在 Obsidian 的標題、題註、參照、註腳與尾註旁顯
 2. 回到即時預覽或閱讀檢視，標題旁就會顯示編號，但原始文字保持不變。
 3. 要將編號寫入 Markdown，請在編輯模式開啟筆記，在側欄的「**修改正文**」選擇「**向目前筆記寫入標題序號**」，檢查預覽後再套用。
 
-單篇筆記的顯示選項會存入筆記屬性（Properties），但顯示本身不改寫標題。預覽依檔案折疊，檔名旁顯示變更與警告數量；展開後可繼續載入全部結果。停用外掛會停止新的批次或復原寫入，已送出的寫入仍可能完成。若無法安全撤銷，請保留外掛目錄中已有的 `recovery.json` 和 `recovery.pending.json`，先檢查筆記。
+單篇筆記的顯示選項會存入筆記屬性（Properties），但顯示本身不改寫標題。預覽依檔案折疊，檔名旁顯示變更與警告數量；展開後可繼續載入全部結果。停用外掛會停止新的批次或復原寫入，已送出的寫入仍可能完成。若無法安全撤銷，請保留外掛目錄中已有的 `recovery.json`、`recovery.pending.json` 和 `recovery.initial.json`，先檢查筆記。
 
 從命令面板選擇**打開標題思維導圖**即可瀏覽筆記。要調整章節順序，先開啟**調整結構**。若要將整節移到另一標題下，先啟用**顯示與外觀 → 允許更換標題的父章節**（預設關閉），再拖到目標標題中央，或用**移動章節**選擇位置。移動會修改 Markdown，可以復原。
 

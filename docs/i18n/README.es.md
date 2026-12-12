@@ -15,7 +15,7 @@ Requiere Obsidian 1.12.7 o posterior en escritorio o Android. El comportamiento 
 2. Para instalarlo manualmente, descarga el ZIP de la versión en [GitHub Releases](https://github.com/ZHYX91/obsidian-number-suite/releases) y coloca la carpeta extraída `number-suite` en `.obsidian/plugins/`. También puedes copiar `main.js`, `manifest.json` y `styles.css` de la misma versión a `.obsidian/plugins/number-suite/`.
 3. Recarga Obsidian y activa el complemento. No mezcles archivos de versiones distintas.
 
-**Actualización manual:** En la carpeta existente del complemento, sustituye solo `main.js`, `manifest.json` y `styles.css` por archivos de la misma versión. Conserva `data.json` para mantener la configuración. Conserva también los archivos `recovery.json` y `recovery.pending.json`, si existen: contienen los datos para deshacer y recuperar operaciones por lotes. No los sobrescribas ni los elimines durante la actualización.
+**Actualización manual:** En la carpeta existente del complemento, sustituye solo `main.js`, `manifest.json` y `styles.css` por archivos de la misma versión. Conserva `data.json` para mantener la configuración. Conserva también los archivos `recovery.json`, `recovery.pending.json` y `recovery.initial.json`, si existen: contienen los datos para deshacer y recuperar operaciones por lotes. No los sobrescribas ni los elimines durante la actualización.
 
 <!-- section: quick-start -->
 ## Primeros pasos
@@ -26,7 +26,7 @@ Abre una nota Markdown y ejecuta **Abrir los controles de la nota actual** desde
 2. Abre la vista previa en directo o la vista de lectura. Los números aparecen junto a los títulos, pero el archivo sigue igual.
 3. Para guardar los números en Markdown, abre la nota en modo de edición. En la barra lateral, selecciona «**Editar el texto**» y luego «**Escribir números en la nota actual**». Revisa la vista previa antes de aplicar los cambios.
 
-Las opciones de cada nota se guardan en Properties; la visualización no reescribe los títulos. La vista previa agrupa cambios y avisos por archivo y muestra sus cantidades. Despliega un archivo y carga más resultados para revisarlos todos. Desactivar el complemento detiene nuevas escrituras de lotes o de Deshacer; una escritura ya iniciada puede terminar. Si no se puede revertir con seguridad, conserva los archivos `recovery.json` y `recovery.pending.json` existentes en la carpeta del complemento y revisa primero las notas.
+Las opciones de cada nota se guardan en Properties; la visualización no reescribe los títulos. La vista previa agrupa cambios y avisos por archivo y muestra sus cantidades. Despliega un archivo y carga más resultados para revisarlos todos. Desactivar el complemento detiene nuevas escrituras de lotes o de Deshacer; una escritura ya iniciada puede terminar. Si no se puede revertir con seguridad, conserva los archivos `recovery.json`, `recovery.pending.json` y `recovery.initial.json` existentes en la carpeta del complemento y revisa primero las notas.
 
 Usa **Abrir el mapa mental de títulos** para recorrer la nota y **Ajustar estructura** para reordenar secciones. Para colocar una sección entera bajo otro título, activa **Visualización y apariencia → Permitir cambiar el encabezado padre** (desactivado de forma predeterminada). Suelta la sección en el centro del título de destino o elige el destino con **Mover sección**. El cambio se guarda en Markdown y se puede deshacer.
 

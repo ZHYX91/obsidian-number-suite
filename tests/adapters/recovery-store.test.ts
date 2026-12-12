@@ -70,7 +70,7 @@ describe("RecoveryStore", () => {
     });
 
     await expect(test.store.save(pending)).rejects.toThrow(throws ? "Interrupted write" : "Could not verify");
-    expect(test.files.size).toBe(0);
+    expect([...test.files.keys()]).toEqual([".obsidian/plugins/number-suite/recovery.initial.json"]);
     const reopened = test.reload();
     await expect(reopened.load()).resolves.toBeNull();
     await reopened.save(pending);
@@ -88,22 +88,22 @@ describe("RecoveryStore", () => {
     expect(test.files.get(staged)).toBe(bytes);
   });
 
-  it.each([true, false])("verifies a rejected promotion of the first save (rename completed: %s)", async (moved) => {
+  it.each([true, false])("verifies a rejected promotion of the first save (write completed: %s)", async (written) => {
     const test = harness();
-    const rename = test.adapter.rename;
-    vi.spyOn(test.adapter, "rename").mockImplementationOnce(async (from, to) => {
-      if (moved) await rename(from, to);
-      throw new Error("Promotion refused");
+    const write = test.adapter.write;
+    vi.spyOn(test.adapter, "write").mockImplementation(async (path, source) => {
+      if (!path.endsWith("/recovery.json") || written) await write(path, source);
+      if (path.endsWith("/recovery.json")) throw new Error("Promotion refused");
     });
 
-    if (moved) {
+    if (written) {
       await test.store.save(pending);
       await expect(test.reload().load()).resolves.toEqual(pending);
       expect(test.files.size).toBe(1);
     } else {
       await expect(test.store.save(pending)).rejects.toThrow("Promotion refused");
-      await expect(test.reload().load()).resolves.toBeNull();
-      expect(test.files.size).toBe(0);
+      await expect(test.reload().load()).resolves.toEqual(pending);
+      expect(test.files.size).toBe(1);
     }
   });
 
@@ -118,6 +118,113 @@ describe("RecoveryStore", () => {
     await expect(store.load()).resolves.toEqual(pending);
     await store.save(null);
     expect(files.size).toBe(0);
+  });
+
+  it.each([0, 1, 12].flatMap((length) => [true, false].map((throws) => ({ length, throws }))))(
+    "retains first-save recovery after publishing only $length bytes (throws: $throws)", async ({ length, throws }) => {
+    const test = harness();
+    const publishPartial = (path: string, source: string): void => {
+      if (!path.endsWith("/recovery.json")) return;
+      test.files.set(path, source.slice(0, length));
+      if (throws) throw new Error("Interrupted promotion");
+    };
+    const write = test.adapter.write;
+    vi.spyOn(test.adapter, "write").mockImplementation(async (path, source) => {
+      publishPartial(path, source);
+      if (!path.endsWith("/recovery.json")) await write(path, source);
+    });
+    vi.spyOn(test.adapter, "rename").mockImplementation(async (from, to) => {
+      publishPartial(to, test.files.get(from)!);
+    });
+
+    await expect(test.store.save(pending)).rejects.toThrow(throws ? "Interrupted promotion" : "Could not verify");
+    await expect(test.reload().load()).resolves.toEqual(pending);
+    await test.reload().save(null);
+    await expect(test.reload().load()).resolves.toBeNull();
+    },
+  );
+
+  it.each(["", "{", "{\"schemaVersion\":1,"])("ignores an incomplete bootstrap without active records: %s", async (source) => {
+    const initial = ".obsidian/plugins/number-suite/recovery.initial.json";
+    const test = harness({ [initial]: source });
+    await expect(test.reload().load()).resolves.toBeNull();
+    expect(test.files.get(initial)).toBe(source);
+    await test.store.save(pending);
+    await expect(test.reload().load()).resolves.toEqual(pending);
+    expect(test.files.has(initial)).toBe(false);
+  });
+
+  it("preserves all bytes when both the bootstrap and active record are incomplete", async () => {
+    const initial = ".obsidian/plugins/number-suite/recovery.initial.json";
+    const durable = ".obsidian/plugins/number-suite/recovery.json";
+    const test = harness({ [initial]: "{", [durable]: "" });
+    await expect(test.store.load()).rejects.toThrow("recovery snapshot");
+    await expect(test.store.save(pending)).rejects.toThrow("recovery snapshot");
+    expect([...test.files]).toEqual([[initial, "{"], [durable, ""]]);
+  });
+
+  it.each([0, 2])("keeps complete unsupported bootstrap schema %s read-only", async (schemaVersion) => {
+    const initial = ".obsidian/plugins/number-suite/recovery.initial.json";
+    const source = JSON.stringify({ schemaVersion, snapshot: pending });
+    const test = harness({ [initial]: source });
+    await expect(test.store.load()).rejects.toThrow("unsupported initial");
+    await expect(test.store.save(pending)).rejects.toThrow("unsupported initial");
+    await expect(test.store.save(null)).rejects.toThrow("unsupported initial");
+    expect([...test.files]).toEqual([[initial, source]]);
+  });
+
+  it("prefers a valid official slot but cannot clear an unknown bootstrap envelope", async () => {
+    const initial = ".obsidian/plugins/number-suite/recovery.initial.json";
+    const durable = ".obsidian/plugins/number-suite/recovery.json";
+    const sources = { [initial]: JSON.stringify({ schemaVersion: 2, snapshot: pending }),
+      [durable]: JSON.stringify(snapshot) };
+    const test = harness(sources);
+    await expect(test.store.load()).resolves.toEqual(snapshot);
+    await expect(test.store.save(null)).rejects.toThrow("unsupported initial");
+    expect([...test.files]).toEqual(Object.entries(sources));
+  });
+
+  it("preserves different first snapshots instead of clearing another instance's bootstrap", async () => {
+    const initial = ".obsidian/plugins/number-suite/recovery.initial.json";
+    const durable = ".obsidian/plugins/number-suite/recovery.json";
+    const sources = { [initial]: JSON.stringify({ schemaVersion: 1, snapshot: pending }),
+      [durable]: JSON.stringify({ revision: 2, snapshot }) };
+    const test = harness(sources);
+    await expect(test.store.load()).resolves.toEqual(snapshot);
+    await expect(test.store.save(null)).rejects.toThrow("conflicting initial");
+    expect([...test.files]).toEqual(Object.entries(sources));
+  });
+
+  it.each(["bootstrap", "active"] as const)("keeps a durable record through interrupted %s cleanup", async (failure) => {
+    const test = harness();
+    const initial = ".obsidian/plugins/number-suite/recovery.initial.json";
+    const durable = ".obsidian/plugins/number-suite/recovery.json";
+    vi.spyOn(test.adapter, "remove").mockRejectedValueOnce(new Error("Cleanup refused"));
+    await test.store.save(pending);
+    expect(test.files.size).toBe(2);
+    await expect(test.reload().load()).resolves.toEqual(pending);
+    vi.mocked(test.adapter.remove).mockImplementation(async (path) => {
+      if (path === (failure === "bootstrap" ? initial : durable)) throw new Error("Cleanup refused");
+      test.files.delete(path);
+    });
+    await expect(test.reload().save(null)).rejects.toThrow("Cleanup refused");
+    await expect(test.reload().load()).resolves.toEqual(pending);
+    expect(test.files.has(initial)).toBe(failure === "bootstrap");
+    vi.mocked(test.adapter.remove).mockImplementation(async (path) => { test.files.delete(path); });
+    await test.reload().save(null);
+    await expect(test.reload().load()).resolves.toBeNull();
+  });
+
+  it("keeps a newer pending record authoritative while an initial copy awaits cleanup", async () => {
+    const test = harness();
+    vi.spyOn(test.adapter, "remove").mockRejectedValueOnce(new Error("Cleanup refused"));
+    await test.store.save(snapshot);
+    await test.reload().save(pending);
+    expect(test.files.size).toBe(3);
+    await expect(test.reload().load()).resolves.toEqual(pending);
+    await test.reload().save(null);
+    expect(test.files.size).toBe(0);
+    await expect(test.reload().load()).resolves.toBeNull();
   });
 
   it("retains only one bounded copy after applying a batch", async () => {

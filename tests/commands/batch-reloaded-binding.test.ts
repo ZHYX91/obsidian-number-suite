@@ -29,7 +29,7 @@ function batchFixture() {
   const storage = new Map<string, string>();
   let failClear = false;
   let failResave = false;
-  let truncateNextWrite = false;
+  let truncateNextWrite: "bootstrap" | "active" | null = null;
   const writes: TFile[] = [];
   const app = {
     vault: {
@@ -47,8 +47,8 @@ function batchFixture() {
         exists: async (path: string) => storage.has(path),
         read: async (path: string) => storage.get(path),
         write: async (path: string, text: string) => {
-          if (truncateNextWrite) {
-            truncateNextWrite = false;
+          if (truncateNextWrite != null && (truncateNextWrite === "bootstrap" || path.endsWith("/recovery.json"))) {
+            truncateNextWrite = null;
             storage.set(path, text.slice(0, 12));
             throw new Error("Interrupted recovery write");
           }
@@ -92,7 +92,7 @@ function batchFixture() {
       if (preview == null || preview.documents.length !== 1) throw new Error("Expected one previewed write");
       return preview;
     },
-    interruptFirstSave: () => { truncateNextWrite = true; },
+    interruptFirstSave: (slot: "bootstrap" | "active") => { truncateNextWrite = slot; },
     failSettlement: () => { failClear = true; },
     replaceAtSamePath: (after: string) => {
       original.path = "archived.md";
@@ -107,10 +107,10 @@ function batchFixture() {
 }
 
 describe("same-session batch identity with durable recovery", () => {
-  it("leaves the note untouched and permits retry after a truncated first recovery write", async () => {
+  it.each(["bootstrap", "active"] as const)("leaves the note untouched and permits retry after a truncated first %s write", async (slot) => {
     const test = batchFixture();
     const preview = await test.prepare();
-    test.interruptFirstSave();
+    test.interruptFirstSave(slot);
 
     await expect(preview.onConfirm(preview.documents)).resolves.toEqual({ message: "notice.batchFailed", stale: false });
     expect(test.notes.get("a.md")).toBe("# A");

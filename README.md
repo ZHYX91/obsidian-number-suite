@@ -23,7 +23,7 @@ it. If it is not available in your catalog, use the manual installation below.
 
 Download the versioned ZIP from [GitHub Releases](https://github.com/ZHYX91/obsidian-number-suite/releases), extract it, and place the `number-suite` folder inside `.obsidian/plugins/`. You can also place `main.js`, `manifest.json`, and `styles.css` from the same release in `.obsidian/plugins/number-suite/`. Reload Obsidian and enable the plugin. Do not mix files from different versions.
 
-**Manual upgrades:** Replace only `main.js`, `manifest.json`, and `styles.css` in the existing plugin folder with files from the same release. Keep `data.json` to preserve your settings. Also keep any existing `recovery.json` and `recovery.pending.json` files: they store batch undo/recovery data. Do not overwrite or delete them during an upgrade.
+**Manual upgrades:** Replace only `main.js`, `manifest.json`, and `styles.css` in the existing plugin folder with files from the same release. Keep `data.json` to preserve your settings. Also keep any existing `recovery.json`, `recovery.pending.json`, and `recovery.initial.json` files: they store batch undo/recovery data. Do not overwrite or delete them during an upgrade.
 
 <!-- section: usage -->
 ## Usage
@@ -42,7 +42,7 @@ To save the numbers in the file, open the note in editing mode and run **Open cu
 
 Per-note display choices are saved in Properties. When a note changes after you open a write preview, open a fresh preview before applying.
 
-Previews group changes and warnings by file, with counts beside each filename. Expand a file and use its load-more button to inspect all results. Disabling the plugin stops further batch changes. A note that was already saving may finish. If you edited it before Number Suite could undo that change, keep the plugin’s recovery files (`recovery.json` and `recovery.pending.json`, if present) and check the note before trying Undo again.
+Previews group changes and warnings by file, with counts beside each filename. Expand a file and use its load-more button to inspect all results. Disabling the plugin stops further batch changes. A note that was already saving may finish. If you edited it before Number Suite could undo that change, keep the plugin’s recovery files (`recovery.json`, `recovery.pending.json`, and `recovery.initial.json`, if present) and check the note before trying Undo again.
 
 The global stored-number recognition setting controls which heading prefixes can be hidden.
 It offers three options: Number Suite markers only, numbers matching known schemes (the default),

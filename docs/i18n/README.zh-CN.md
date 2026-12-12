@@ -23,7 +23,7 @@
 
 从 [GitHub Releases](https://github.com/ZHYX91/obsidian-number-suite/releases) 下载版本 ZIP，解压后把 `number-suite` 文件夹放进 `.obsidian/plugins/`。也可以将同一版本的 `main.js`、`manifest.json` 和 `styles.css` 放进 `.obsidian/plugins/number-suite/`。重新加载 Obsidian 并启用插件，不要混用不同版本的文件。
 
-**手动升级：** 在现有插件文件夹中，仅用同一版本的 `main.js`、`manifest.json` 和 `styles.css` 替换对应文件。保留 `data.json`，以保留设置。如有 `recovery.json` 或 `recovery.pending.json`，也请保留；这些文件保存批处理的撤销／恢复数据，升级时不要覆盖或删除。
+**手动升级：** 在现有插件文件夹中，仅用同一版本的 `main.js`、`manifest.json` 和 `styles.css` 替换对应文件。保留 `data.json`，以保留设置。如有 `recovery.json`、`recovery.pending.json` 或 `recovery.initial.json`，也请保留；这些文件保存批处理的撤销／恢复数据，升级时不要覆盖或删除。
 
 <!-- section: usage -->
 ## 使用方法
@@ -42,7 +42,7 @@
 
 单篇笔记的显示选项会保存到笔记属性中。如果打开写入预览后又编辑了笔记，请重新预览。
 
-预览按文件折叠，并在文件名旁显示变更与警告数量。展开文件后可继续加载，查看全部结果。停用插件后，正在保存的笔记可能仍会保存完成。如果你又编辑了这篇笔记，导致插件无法撤销刚才的改动，请保留插件目录中已有的 `recovery.json` 和 `recovery.pending.json`，检查笔记后再尝试撤销。
+预览按文件折叠，并在文件名旁显示变更与警告数量。展开文件后可继续加载，查看全部结果。停用插件后，正在保存的笔记可能仍会保存完成。如果你又编辑了这篇笔记，导致插件无法撤销刚才的改动，请保留插件目录中已有的 `recovery.json`、`recovery.pending.json` 和 `recovery.initial.json`，检查笔记后再尝试撤销。
 
 全局的「已有序号识别范围」决定哪些标题序号可以隐藏。可选仅隐藏带 Number Suite 来源标记的序号、
 隐藏匹配已知方案的序号（默认），或也隐藏常见手写编号。每篇笔记可以单独设定是否隐藏。
