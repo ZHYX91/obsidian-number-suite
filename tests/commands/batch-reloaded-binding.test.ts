@@ -21,7 +21,7 @@ vi.mock("../../src/ui/batch-modals", () => ({
   confirmDiscardBatchRecovery: vi.fn(),
 }));
 
-async function applyToOriginalFile() {
+function batchFixture() {
   const File = TFile as unknown as new (path: string) => TFile;
   const original = new File("a.md");
   const files = new Map([["a.md", original]]);
@@ -29,6 +29,7 @@ async function applyToOriginalFile() {
   const storage = new Map<string, string>();
   let failClear = false;
   let failResave = false;
+  let truncateNextWrite: "bootstrap" | "active" | null = null;
   const writes: TFile[] = [];
   const app = {
     vault: {
@@ -46,6 +47,11 @@ async function applyToOriginalFile() {
         exists: async (path: string) => storage.has(path),
         read: async (path: string) => storage.get(path),
         write: async (path: string, text: string) => {
+          if (truncateNextWrite != null && (truncateNextWrite === "bootstrap" || path.endsWith("/recovery.json"))) {
+            truncateNextWrite = null;
+            storage.set(path, text.slice(0, 12));
+            throw new Error("Interrupted recovery write");
+          }
           if (failResave) {
             failResave = false;
             throw new Error("Transient recovery write failure");
@@ -68,7 +74,8 @@ async function applyToOriginalFile() {
     },
     workspace: { iterateAllLeaves: () => undefined },
   } as unknown as App;
-  const store = new RecoveryStore(app, { dir: ".obsidian/plugins/number-suite" } as PluginManifest);
+  const openStore = () => new RecoveryStore(app, { dir: ".obsidian/plugins/number-suite" } as PluginManifest);
+  const store = openStore();
   const session = new RecoverySession(store);
   const controller = new BatchController(app, () => ({ ...DEFAULT_SETTINGS, selectedSchemeId: "hierarchical" }), {
     ensureLoaded: () => session.ensureLoaded(),
@@ -76,18 +83,18 @@ async function applyToOriginalFile() {
     setLastBatch: (snapshot) => session.save(snapshot),
     archiveLastBatch: (snapshot) => store.archive(snapshot),
   });
-  controller.open((key) => key);
-  if (modal.prepare == null) throw new Error("Expected the batch setup");
-  const preview = await modal.prepare({ folder: null, label: "vault" }, "write", new AbortController().signal);
-  if (preview == null || preview.documents.length !== 1) throw new Error("Expected one previewed write");
-  await preview.onConfirm(preview.documents);
-  const after = preview.documents[0]!.plan.result;
-  expect(notes.get("a.md")).toBe(after);
-  expect(session.get()?.status).toBe("applied");
   return {
-    after, controller, notes, session, writes,
+    controller, notes, session, writes, openStore,
+    async prepare() {
+      controller.open((key) => key);
+      if (modal.prepare == null) throw new Error("Expected the batch setup");
+      const preview = await modal.prepare({ folder: null, label: "vault" }, "write", new AbortController().signal);
+      if (preview == null || preview.documents.length !== 1) throw new Error("Expected one previewed write");
+      return preview;
+    },
+    interruptFirstSave: (slot: "bootstrap" | "active") => { truncateNextWrite = slot; },
     failSettlement: () => { failClear = true; },
-    replaceAtSamePath: () => {
+    replaceAtSamePath: (after: string) => {
       original.path = "archived.md";
       files.set("archived.md", original);
       notes.set("archived.md", after);
@@ -100,18 +107,41 @@ async function applyToOriginalFile() {
 }
 
 describe("same-session batch identity with durable recovery", () => {
+  it.each(["bootstrap", "active"] as const)("leaves the note untouched and permits retry after a truncated first %s write", async (slot) => {
+    const test = batchFixture();
+    const preview = await test.prepare();
+    test.interruptFirstSave(slot);
+
+    await expect(preview.onConfirm(preview.documents)).resolves.toEqual({ message: "notice.batchFailed", stale: false });
+    expect(test.notes.get("a.md")).toBe("# A");
+    expect(test.writes).toHaveLength(0);
+    await expect(test.openStore().load()).resolves.toBeNull();
+
+    await preview.onConfirm(preview.documents);
+    expect(test.notes.get("a.md")).toBe(preview.documents[0]!.plan.result);
+    expect(test.writes).toHaveLength(1);
+    await test.controller.undo((key) => key);
+    expect(test.notes.get("a.md")).toBe("# A");
+    await expect(test.openStore().load()).resolves.toBeNull();
+  });
+
   it.each(["cached", "reloaded"] as const)("rejects an identical-text replacement with a %s snapshot", async (state) => {
-    const test = await applyToOriginalFile();
+    const test = batchFixture();
+    const preview = await test.prepare();
+    await preview.onConfirm(preview.documents);
+    const after = preview.documents[0]!.plan.result;
+    expect(test.notes.get("a.md")).toBe(after);
+    expect(test.session.get()?.status).toBe("applied");
     if (state === "reloaded") {
       test.failSettlement();
       await test.controller.undo((key) => key);
       expect(test.session.status()).toBe("unloaded");
       expect(test.writes).toHaveLength(2);
     }
-    const replacement = test.replaceAtSamePath();
+    const replacement = test.replaceAtSamePath(after);
     await test.controller.undo((key) => key);
     expect(test.writes).not.toContain(replacement);
-    expect(test.notes.get("a.md")).toBe(test.after);
-    expect(test.notes.get("archived.md")).toBe(test.after);
+    expect(test.notes.get("a.md")).toBe(after);
+    expect(test.notes.get("archived.md")).toBe(after);
   });
 });

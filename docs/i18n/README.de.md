@@ -15,7 +15,7 @@ Benötigt wird Obsidian 1.12.7 oder neuer auf Desktop oder Android. Das Verhalte
 2. Für die manuelle Installation lade das Versions-ZIP von [GitHub Releases](https://github.com/ZHYX91/obsidian-number-suite/releases) herunter. Lege den entpackten Ordner `number-suite` unter `.obsidian/plugins/` ab. Alternativ kommen `main.js`, `manifest.json` und `styles.css` aus demselben Release nach `.obsidian/plugins/number-suite/`.
 3. Lade Obsidian neu und aktiviere das Plugin. Mische keine Dateien verschiedener Versionen.
 
-**Manuelles Update:** Ersetze im vorhandenen Plugin-Ordner nur `main.js`, `manifest.json` und `styles.css` durch Dateien derselben Version. Behalte `data.json` für deine Einstellungen sowie vorhandene `recovery.json` und `recovery.pending.json` für das Rückgängigmachen von Stapelaktionen.
+**Manuelles Update:** Ersetze im vorhandenen Plugin-Ordner nur `main.js`, `manifest.json` und `styles.css` durch Dateien derselben Version. Behalte `data.json` für deine Einstellungen sowie vorhandene `recovery.json`, `recovery.pending.json` und `recovery.initial.json` für das Rückgängigmachen von Stapelaktionen.
 
 <!-- section: quick-start -->
 ## Schnellstart
@@ -26,7 +26,7 @@ Benötigt wird Obsidian 1.12.7 oder neuer auf Desktop oder Android. Das Verhalte
 2. Öffne die Live-Vorschau oder Leseansicht. Die Nummern erscheinen neben den Überschriften, der gespeicherte Text bleibt unverändert.
 3. Um die Nummern in Markdown zu speichern, öffne die Notiz im Bearbeitungsmodus. Wähle in der Seitenleiste unter „**Notiztext bearbeiten**“ die Aktion „**Nummern in aktuelle Notiz schreiben**“. Prüfe die Vorschau, bevor du die Änderungen übernimmst.
 
-Notizbezogene Anzeigeoptionen werden in den Properties gespeichert; die Anzeige selbst schreibt keine Überschrift um. Die Vorschau gruppiert Änderungen und Warnungen pro Datei mit eigenen Zählern. Klappe eine Datei auf und lade bei Bedarf weitere Ergebnisse. Beim Deaktivieren enden neue Schreibvorgänge von Stapelaktionen und Rückgängig; bereits gestartete können noch abschließen. Ist ein sicheres Zurücksetzen nicht möglich, behalte vorhandene Dateien `recovery.json` und `recovery.pending.json` im Plugin-Ordner und prüfe zuerst die Notizen.
+Notizbezogene Anzeigeoptionen werden in den Properties gespeichert; die Anzeige selbst schreibt keine Überschrift um. Die Vorschau gruppiert Änderungen und Warnungen pro Datei mit eigenen Zählern. Klappe eine Datei auf und lade bei Bedarf weitere Ergebnisse. Beim Deaktivieren enden neue Schreibvorgänge von Stapelaktionen und Rückgängig; bereits gestartete können noch abschließen. Ist ein sicheres Zurücksetzen nicht möglich, behalte vorhandene Dateien `recovery.json`, `recovery.pending.json` und `recovery.initial.json` im Plugin-Ordner und prüfe zuerst die Notizen.
 
 Mit **Mindmap der Überschriften öffnen** öffnest du die Übersicht. Aktiviere **Struktur anpassen**, um Abschnitte umzusortieren. Soll ein ganzer Abschnitt unter eine andere Überschrift, schalte zuerst **Anzeige und Darstellung → Wechsel der übergeordneten Überschrift erlauben** ein (standardmäßig aus). Ziehe den Abschnitt auf die Mitte der Zielüberschrift oder wähle das Ziel über **Abschnitt verschieben**. Die Änderung am Markdown lässt sich rückgängig machen.
 

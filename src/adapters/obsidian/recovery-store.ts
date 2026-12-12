@@ -25,12 +25,14 @@ export class RecoveryStore {
   private readonly directory: string;
   private readonly path: string;
   private readonly temporaryPath: string;
+  private readonly initialPath: string;
 
   constructor(private readonly app: App, manifest: PluginManifest) {
     if (manifest.dir == null) throw new Error("Number Suite plugin directory is unavailable.");
     this.directory = normalizePath(manifest.dir);
     this.path = normalizePath(`${this.directory}/recovery.json`);
     this.temporaryPath = normalizePath(`${this.directory}/recovery.pending.json`);
+    this.initialPath = normalizePath(`${this.directory}/recovery.initial.json`);
   }
 
   async load(): Promise<LastBatchSnapshot | null> {
@@ -39,9 +41,19 @@ export class RecoveryStore {
 
   async save(snapshot: LastBatchSnapshot | null): Promise<void> {
     const current = await this.latest();
+    const initial = await this.readInitial();
+    if (initial != null && current != null && current.path !== initial.path && current.revision === initial.revision
+      && serialize(current.snapshot) !== serialize(initial.snapshot)) {
+      throw new InvalidBatchRecoveryError("Number Suite found conflicting initial batch recovery snapshots.");
+    }
     const inactive = current?.path === this.path ? this.temporaryPath : this.path;
     if (snapshot == null) {
-      await this.removeIfPresent(inactive);
+      // Remove the fallback before the authoritative record so an interrupted
+      // clear cannot resurrect an older first snapshot on the next load.
+      if (current?.path !== this.initialPath) await this.removeInitialIfPresent();
+      for (const path of [this.path, this.temporaryPath]) {
+        if (path !== current?.path) await this.removeIfPresent(path);
+      }
       if (current != null) await this.removeIfPresent(current.path);
       return;
     }
@@ -50,16 +62,14 @@ export class RecoveryStore {
     const revision = (current?.revision ?? 1) + 1;
     if (!Number.isSafeInteger(revision)) throw new InvalidBatchRecoveryError("Number Suite batch recovery revision exhausted.");
     const source = serializeRecord(snapshot, revision);
-    const adapter = this.app.vault.adapter;
-    try {
-      await adapter.write(inactive, source);
-    } catch (error) {
-      // The adapter can reject after publishing the bytes.
-      if (!await adapter.exists(inactive) || await adapter.read(inactive) !== source) throw error;
+    if (current == null) {
+      await this.saveInitial(source, snapshot);
+      return;
     }
-    if (await adapter.read(inactive) !== source) throw new Error("Could not verify the batch recovery snapshot.");
-    if (snapshot.status === "applied" && current != null) {
+    await this.writeVerified(inactive, source, () => this.app.vault.adapter.write(inactive, source));
+    if (snapshot.status === "applied") {
       try {
+        await this.removeInitialIfPresent();
         await this.removeIfPresent(current.path);
       } catch (error) {
         // The latest applied record is already durable. A refused cleanup
@@ -77,6 +87,35 @@ export class RecoveryStore {
     return path;
   }
 
+  private async saveInitial(source: string, snapshot: LastBatchSnapshot): Promise<void> {
+    // The adapter does not promise atomic rename. Keep an independently
+    // readable first record until the normal slot has been verified; copying
+    // bytes must not consume the only complete recovery record.
+    const adapter = this.app.vault.adapter;
+    const initial = `${JSON.stringify({ schemaVersion: 1, snapshot })}\n`;
+    await this.writeVerified(this.initialPath, initial, () => adapter.write(this.initialPath, initial));
+    await this.writeVerified(this.path, source, () => adapter.write(this.path, source));
+    try {
+      await this.removeInitialIfPresent();
+    } catch (error) {
+      // The normal record is durable. A refused cleanup retains a bounded
+      // fallback, which must be removed before that record can be cleared.
+      console.error("Number Suite could not remove the initial batch recovery record", error);
+    }
+  }
+
+  private async writeVerified(path: string, source: string, write: () => Promise<void>): Promise<void> {
+    const adapter = this.app.vault.adapter;
+    try {
+      await write();
+    } catch (error) {
+      // The adapter can reject after publishing the bytes.
+      if (await adapter.exists(path) && await adapter.read(path) === source) return;
+      throw error;
+    }
+    if (await adapter.read(path) !== source) throw new Error("Could not verify the batch recovery snapshot.");
+  }
+
   private async latest(): Promise<StoredRecovery | null> {
     let latest: StoredRecovery | null = null;
     let found = false;
@@ -92,8 +131,37 @@ export class RecoveryStore {
       }
       if (latest == null || record.revision > latest.revision) latest = record;
     }
+    if (latest == null) latest = await this.readInitial();
     if (latest == null && found) throw new InvalidBatchRecoveryError("Number Suite could not read a valid batch recovery snapshot.");
     return latest;
+  }
+
+  private async readInitial(): Promise<StoredRecovery | null> {
+    const adapter = this.app.vault.adapter;
+    if (!await adapter.exists(this.initialPath)) return null;
+    const source = await adapter.read(this.initialPath);
+    let record: unknown;
+    try {
+      record = JSON.parse(source);
+    } catch {
+      // No note write can start before the first complete record is verified.
+      // A torn bootstrap alone is therefore safe to replace on the next try.
+      return null;
+    }
+    if (record != null && typeof record === "object" && !Array.isArray(record)
+      && "schemaVersion" in record && record.schemaVersion === 1
+      && "snapshot" in record && Object.keys(record).length === 2) {
+      const snapshot = sanitizeLastBatch(record.snapshot);
+      if (snapshot != null) return { path: this.initialPath, revision: 2, snapshot };
+    }
+    // A complete unknown envelope is not a torn write. Preserve it for the
+    // version that owns it, even when another active slot is readable.
+    throw new InvalidBatchRecoveryError("Number Suite found an unsupported initial batch recovery snapshot.");
+  }
+
+  private async removeInitialIfPresent(): Promise<void> {
+    await this.readInitial();
+    await this.removeIfPresent(this.initialPath);
   }
 
   private async readCandidate(path: string, legacyRevision: number): Promise<StoredRecovery | null> {
